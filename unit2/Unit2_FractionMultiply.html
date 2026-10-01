@@ -126,7 +126,7 @@
 <body>
 
 <h1>Multiplying Fractions</h1>
-<p class="subtitle">Area Model — Grade 7 Math</p>
+<p class="subtitle">Area Model — Part of a Part</p>
 
 <div class="card">
   <div class="inputs-row">
@@ -135,7 +135,7 @@
       <div class="fraction-fields">
         <input type="number" id="n1" value="2" min="1" max="20">
         <div class="fraction-bar"></div>
-        <input type="number" id="d1" value="3" min="1" max="20">
+        <input type="number" id="d1" value="5" min="1" max="20">
       </div>
     </div>
     <span class="times-sign">×</span>
@@ -181,16 +181,16 @@
 
   <div class="legend">
     <div class="legend-item">
-      <div class="legend-swatch" style="background:rgba(59,130,246,0.45);border:2px solid #60a5fa;"></div>
-      <span>Fraction 1 (<span id="legF1">—</span>)</span>
-    </div>
-    <div class="legend-item">
       <div class="legend-swatch" style="background:rgba(248,113,113,0.45);border:2px solid #f87171;"></div>
-      <span>Fraction 2 (<span id="legF2">—</span>)</span>
+      <span>Start with <span id="legStart">—</span></span>
     </div>
     <div class="legend-item">
-      <div class="legend-swatch" style="background:rgba(139,92,246,0.75);border:2px solid #a78bfa;"></div>
-      <span>Product (overlap)</span>
+      <div class="legend-swatch" style="background:transparent;border:3px dashed #60a5fa;"></div>
+      <span>Cut into <span id="legCut">—</span> equal pieces</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-swatch" style="background:rgba(139,92,246,0.85);border:2px solid #F5A623;"></div>
+      <span>Take <span id="legTake">—</span> of those pieces</span>
     </div>
   </div>
 </div>
@@ -208,6 +208,8 @@ const C = {
   red:       '#f87171',
   redLabel:  '#f87171',
   purple:    '#a78bfa',
+  gold:      '#F5A623',
+  text:      '#f1f5f9',
 };
 
 // ── State ────────────────────────────────────────────────────────────────────
@@ -218,12 +220,13 @@ let currentStep  = 0;
 let stepProgress = 0;
 let lastTimestamp = null;
 
-let f1 = { n: 2, d: 3 };
+let f1 = { n: 2, d: 5 };
 let f2 = { n: 3, d: 4 };
 
 const SPEED_LABELS     = ['Slowest', 'Slow', 'Normal', 'Fast', 'Fastest'];
 const STEP_DURATION_BASE = 900;
 const TOTAL_STEPS      = 5;
+const STEP_WEIGHT      = [1, 1, 1, 2.2, 1.6, 2.6]; // indexed by step
 
 const canvas = document.getElementById('mainCanvas');
 const ctx    = canvas.getContext('2d');
@@ -284,19 +287,14 @@ function drawCanvasFrac(cx, cy, n, d, color, size) {
 }
 
 // ── Layout ───────────────────────────────────────────────────────────────────
+const OVERSHOOT = 18; // how far the dotted cuts stick out past the top and bottom
+
 function getLayout() {
-  const W = canvas.width, H = canvas.height;
-  const GAP  = 70;
-  const size = Math.min(Math.floor((W - GAP - 40) / 2), H - 90);
-  const top  = Math.floor((H - size) / 2) + 14;
-  const cx   = W / 2;
-  return {
-    left:  Math.floor(cx - size / 2),
-    left1: Math.floor(cx - size - GAP / 2),
-    left2: Math.floor(cx + GAP / 2),
-    top, rectW: size, rectH: size,
-  };
+  const size = 290;
+  return { left: Math.floor((canvas.width - size) / 2), top: 80, size };
 }
+
+function clamp01(t) { return Math.max(0, Math.min(1, t)); }
 
 // ── Drawing ──────────────────────────────────────────────────────────────────
 function drawScene(step, progress) {
@@ -307,120 +305,165 @@ function drawScene(step, progress) {
   ctx.roundRect(0, 0, canvas.width, canvas.height, 10);
   ctx.fill();
 
-  drawMode1(step, progress, getLayout());
+  drawModel(step, progress, getLayout());
 }
 
-function drawMode1(step, progress, L) {
-  const { left, left1, left2, top, rectW, rectH } = L;
-  const p = ease(Math.min(progress, 1));
+// Part of a part: f1 of f2  (e.g. 2/5 of 3/4)
+//   1. the whole   2. shade f2 as rows   3. dotted cuts into f1.d pieces
+//   4. take f1.n of those pieces   5. solid full grid, count the small pieces
+function drawModel(step, progress, L) {
+  if (step < 1) return;
+  const { left, top, size } = L;
+  const p     = ease(Math.min(progress, 1));
+  const colW  = size / f1.d;
+  const rowH  = size / f2.d;
+  const partH = f2.n * rowH;   // height of the starting amount
+  const takeW = f1.n * colW;   // width of the pieces taken
 
-  // Animated positions: left rect (blue) and right rect (red)
-  const posL = step < 4 ? left1 : step === 4 ? lerp(left1, left, p) : left;
-  const posR = step < 4 ? left2 : step === 4 ? lerp(left2, left, p) : left;
+  // Step 1: the whole
+  ctx.fillStyle = `rgba(226,232,240,${0.06 * (step === 1 ? p : 1)})`;
+  ctx.fillRect(left, top, size * (step === 1 ? p : 1), size);
 
-  // Step 1: both rect outlines appear simultaneously
-  if (step >= 1) {
-    const pct = step === 1 ? p : 1;
-    ctx.strokeStyle = C.rect; ctx.lineWidth = 2.5;
-    ctx.strokeRect(posL, top, rectW * pct, rectH);
-    if (step < 5) ctx.strokeRect(posR, top, rectW * pct, rectH);
-  }
-
-  // Step 2: blue vertical strips on left rect
+  // Step 2: shade the starting fraction as rows
   if (step >= 2) {
-    const { n, d } = f1;
-    const stripW = rectW / d;
-    const cols   = step === 2 ? Math.min(Math.ceil(p * n), n) : n;
-    for (let i = 0; i < cols; i++) {
-      const a = (step === 2 && i === cols - 1) ? ease(Math.min(p * n - i, 1)) : 1;
-      ctx.fillStyle = `rgba(59,130,246,${0.42 * a})`;
-      ctx.fillRect(posL + i * stripW, top, stripW, rectH);
-    }
-    ctx.strokeStyle = C.blue; ctx.lineWidth = 1.5;
-    for (let i = 1; i < d; i++) {
-      ctx.globalAlpha = step === 2 ? Math.min(p * d / i, 1) : 1;
-      ctx.beginPath();
-      ctx.moveTo(posL + i * stripW, top);
-      ctx.lineTo(posL + i * stripW, top + rectH);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = step === 2 ? Math.min(p * 2, 1) : 1;
-    drawCanvasFrac(posL + (n / d) * rectW / 2, top - 30, n, d, C.blueLabel, 19);
-    ctx.globalAlpha = 1;
-  }
-
-  // Step 3: red horizontal strips on right rect
-  if (step >= 3) {
     const { n, d } = f2;
-    const stripH = rectH / d;
-    const rows   = step === 3 ? Math.min(Math.ceil(p * n), n) : n;
+    const rows = step === 2 ? Math.min(Math.ceil(p * n), n) : n;
     for (let j = 0; j < rows; j++) {
-      const a = (step === 3 && j === rows - 1) ? ease(Math.min(p * n - j, 1)) : 1;
+      const a = (step === 2 && j === rows - 1) ? ease(clamp01(p * n - j)) : 1;
       ctx.fillStyle = `rgba(248,113,113,${0.42 * a})`;
-      ctx.fillRect(posR, top + j * stripH, rectW, stripH);
+      ctx.fillRect(left, top + j * rowH, size, rowH);
     }
-    ctx.strokeStyle = C.red; ctx.lineWidth = 1.5;
-    for (let j = 1; j < d; j++) {
-      ctx.globalAlpha = step === 3 ? Math.min(p * d / j, 1) : 1;
+  }
+
+  // Step 4: take pieces of the starting amount
+  if (step >= 4) {
+    const { n } = f1;
+    for (let i = 0; i < n; i++) {
+      const a = step === 4 ? ease(clamp01(progress * (n + 1) - i)) : 1;
+      ctx.fillStyle = `rgba(139,92,246,${0.85 * a})`;
+      ctx.fillRect(left + i * colW, top, colW, partH);
+    }
+  }
+
+  // Row lines (from step 2)
+  if (step >= 2) {
+    ctx.strokeStyle = C.red; ctx.lineWidth = 2;
+    for (let j = 1; j < f2.d; j++) {
+      ctx.globalAlpha = step === 2 ? clamp01(p * f2.d / j) : 1;
       ctx.beginPath();
-      ctx.moveTo(posR, top + j * stripH);
-      ctx.lineTo(posR + rectW, top + j * stripH);
+      ctx.moveTo(left, top + j * rowH);
+      ctx.lineTo(left + size, top + j * rowH);
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
-    // Red label: left side of rect, upright at all steps
-    // Steps 3: fades in at posR-44 (left of right rect)
-    // Step 4: fades in at posL-44 as the left rect slides to merged position
-    // Step 5+: fully visible at posL-44
-    {
-      const a = step === 3 ? Math.min(p * 2, 1) : step === 4 ? ease(p) : 1;
-      const lx = step === 3 ? posR - 44 : posL - 44;
-      ctx.globalAlpha = a;
-      drawCanvasFrac(lx, top + (n / d) * rectH / 2, n, d, C.redLabel, 19);
-      ctx.globalAlpha = 1;
-    }
   }
 
-  // Step 4: purple intersection grows as rects converge
+  // Step 5: the cuts become solid grid lines through the whole
+  if (step >= 5) {
+    ctx.strokeStyle = 'rgba(226,232,240,0.7)'; ctx.lineWidth = 2;
+    ctx.globalAlpha = step === 5 ? clamp01(p * 2.5) : 1;
+    for (let i = 1; i < f1.d; i++) {
+      ctx.beginPath();
+      ctx.moveTo(left + i * colW, top);
+      ctx.lineTo(left + i * colW, top + size);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Step 3: dotted cuts, sliced one at a time, sticking out past top and bottom
+  if (step >= 3 && step <= 5) {
+    const cuts = f1.d - 1;
+    ctx.save();
+    ctx.strokeStyle = C.blueLabel; ctx.lineWidth = 4;
+    ctx.setLineDash([10, 7]);
+    ctx.globalAlpha = step === 5 ? 1 - clamp01(p * 2.5) : 1;
+    for (let i = 1; i <= cuts; i++) {
+      const c = step === 3 ? clamp01(progress * 1.4 * cuts - (i - 1)) : 1;
+      if (c <= 0) continue;
+      const x  = left + i * colW;
+      const y0 = top - OVERSHOOT;
+      ctx.beginPath();
+      ctx.moveTo(x, y0);
+      ctx.lineTo(x, y0 + c * (size + 2 * OVERSHOOT));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Outline around the pieces taken
   if (step >= 4) {
-    const overW = (f1.n / f1.d) * rectW;
-    const overH = (f2.n / f2.d) * rectH;
-    if (step === 4) {
-      // Dynamic: where blue region meets right rect
-      const iL = Math.max(posL, posR);
-      const iR = Math.min(posL + overW, posR + rectW);
-      const iW = Math.max(0, iR - iL);
-      if (iW > 0) {
-        ctx.fillStyle   = 'rgba(139,92,246,0.82)';
-        ctx.fillRect(iL, top, iW, overH);
-        ctx.strokeStyle = 'rgba(167,139,250,0.9)';
-        ctx.lineWidth   = 2;
-        ctx.strokeRect(iL, top, iW, overH);
+    ctx.globalAlpha = step === 4 ? clamp01(progress * (f1.n + 1) - f1.n) : 1;
+    ctx.strokeStyle = C.gold; ctx.lineWidth = 4;
+    ctx.strokeRect(left, top, takeW, partH);
+    ctx.globalAlpha = 1;
+  }
+
+  // Outer border of the whole
+  ctx.strokeStyle = C.rect; ctx.lineWidth = 4;
+  ctx.strokeRect(left, top, size * (step === 1 ? p : 1), size);
+
+  // Label for the starting amount (left side)
+  if (step >= 2) {
+    ctx.globalAlpha = step === 2 ? clamp01(p * 2) : 1;
+    drawCanvasFrac(left - 44, top + partH / 2, f2.n, f2.d, C.redLabel, 20);
+    ctx.globalAlpha = 1;
+  }
+
+  // Label for the part taken (above the taken pieces)
+  if (step >= 4) {
+    ctx.globalAlpha = step === 4 ? clamp01(p * 2) : 1;
+    drawCanvasFrac(left + takeW / 2, top - 50, f1.n, f1.d, C.blueLabel, 20);
+    ctx.globalAlpha = 1;
+  }
+
+  // Numbers on the big pieces of the starting amount (after the cuts)
+  if (step >= 3) {
+    let a = 1;
+    if (step === 3) a = clamp01((progress - 0.75) / 0.25);
+    if (step === 5) a = 1 - clamp01(p * 2.5);
+    if (step > 5)   a = 0;
+    if (a > 0) {
+      const fs = Math.round(Math.max(13, Math.min(22, colW * 0.55, partH * 0.5)));
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.font = `bold ${fs}px Segoe UI, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = C.text;
+      for (let i = 0; i < f1.d; i++) {
+        ctx.fillText(String(i + 1), left + (i + 0.5) * colW, top + partH / 2);
       }
-    } else {
-      ctx.fillStyle   = 'rgba(139,92,246,0.82)';
-      ctx.fillRect(posL, top, overW, overH);
-      ctx.strokeStyle = 'rgba(167,139,250,1)';
-      ctx.lineWidth   = 2.5;
-      ctx.strokeRect(posL, top, overW, overH);
+      ctx.restore();
     }
   }
 
-  // Outer borders always on top
-  if (step >= 1) {
-    ctx.strokeStyle = C.rect; ctx.lineWidth = 2.5;
-    ctx.strokeRect(posL, top, rectW, rectH);
-    if (step < 5) ctx.strokeRect(posR, top, rectW, rectH);
+  // Step 5: count the small pieces that were taken
+  if (step >= 5) {
+    const total = f1.n * f2.n;
+    const fs = Math.round(Math.max(11, Math.min(20, colW * 0.45, rowH * 0.5)));
+    ctx.save();
+    ctx.font = `bold ${fs}px Segoe UI, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = C.text;
+    let k = 0;
+    for (let j = 0; j < f2.n; j++) {
+      for (let i = 0; i < f1.n; i++) {
+        ctx.globalAlpha = step === 5 ? clamp01((progress - 0.35) * 1.6 * (total + 1) - k) : 1;
+        k++;
+        ctx.fillText(String(k), left + (i + 0.5) * colW, top + (j + 0.5) * rowH);
+      }
+    }
+    ctx.restore();
   }
 }
 
 // ── Step labels ───────────────────────────────────────────────────────────────
 function getStepName(step) {
-  if (step === 1) return 'Two equal rectangles appear — each represents 1 whole…';
-  if (step === 2) return `Shading ${f1.n}/${f1.d} on the left rectangle…`;
-  if (step === 3) return `Shading ${f2.n}/${f2.d} on the right rectangle…`;
-  if (step === 4) return 'Overlaying the two rectangles — the overlap is the product…';
-  if (step === 5) return 'Done! The purple area = the product.';
+  if (step === 1) return 'This square is 1 whole…';
+  if (step === 2) return `Start with ${f2.n}/${f2.d} of the whole…`;
+  if (step === 3) return `Cutting the ${f2.n}/${f2.d} into ${f1.d} equal pieces…`;
+  if (step === 4) return `Taking ${f1.n} of the ${f1.d} pieces…`;
+  if (step === 5) return 'Extending the cuts across the whole square…';
   return '';
 }
 
@@ -434,9 +477,8 @@ function updateEquation(step) {
   const muted = 'color:#94a3b8;font-size:1.3rem';
 
   let html = '';
-  if (step >= 2) html += `<span class="eq-frac eq-blue"><span>${f1.n}</span><span class="bar"></span><span>${f1.d}</span></span>`;
-  if (step >= 3) html += `<span style="${muted}">×</span><span class="eq-frac eq-red"><span>${f2.n}</span><span class="bar"></span><span>${f2.d}</span></span>`;
-  if (step >= 4) html += `<span style="${muted}">=</span><span class="eq-frac eq-purple"><span>${f1.n}×${f2.n}</span><span class="bar"></span><span>${f1.d}×${f2.d}</span></span>`;
+  if (step >= 4) html += `<span class="eq-frac eq-blue"><span>${f1.n}</span><span class="bar"></span><span>${f1.d}</span></span><span style="${muted}">of</span>`;
+  if (step >= 2) html += `<span class="eq-frac eq-red"><span>${f2.n}</span><span class="bar"></span><span>${f2.d}</span></span>`;
   if (step >= 5) {
     html += `<span style="${muted}">=</span><span class="eq-frac eq-purple"><span>${prod.n}</span><span class="bar"></span><span>${prod.d}</span></span>`;
     rf.classList.add('show');
@@ -458,7 +500,7 @@ function animate(timestamp) {
   const delta = timestamp - lastTimestamp;
   lastTimestamp = timestamp;
 
-  stepProgress += delta / getStepDuration();
+  stepProgress += delta / (getStepDuration() * STEP_WEIGHT[currentStep]);
 
   if (stepProgress >= 1) {
     stepProgress = 1;
@@ -516,11 +558,11 @@ function getPauseMessage(step) {
   const prod = { n: f1.n * f2.n, d: f1.d * f2.d };
   const simp = simplify(prod.n, prod.d);
   const simpStr = (simp.n !== prod.n || simp.d !== prod.d) ? ` = ${simp.n}/${simp.d}` : '';
-  if (step === 1) return `Two equal squares — each represents 1 whole. Left will show ${f1.n}/${f1.d}, right will show ${f2.n}/${f2.d}.`;
-  if (step === 2) return `${f1.n} of ${f1.d} equal columns are blue = ${f1.n}/${f1.d} of the whole.`;
-  if (step === 3) return `${f2.n} of ${f2.d} equal rows are red = ${f2.n}/${f2.d} of the whole. Watch what happens when they combine.`;
-  if (step === 4) return `Purple overlap = ${prod.n} pieces out of ${prod.d} total = ${prod.n}/${prod.d}. This is ${f1.n}/${f1.d} × ${f2.n}/${f2.d}!`;
-  return `${f1.n}/${f1.d} × ${f2.n}/${f2.d} = ${prod.n}/${prod.d}${simpStr}`;
+  if (step === 1) return 'This square is 1 whole.';
+  if (step === 2) return `${f2.n} of ${f2.d} equal rows are shaded — that's ${f2.n}/${f2.d} of the whole. Now cut it up…`;
+  if (step === 3) return `The ${f2.n}/${f2.d} is cut into ${f1.d} equal pieces.`;
+  if (step === 4) return `We took ${f1.n} of the ${f1.d} pieces — that's ${f1.n}/${f1.d} of ${f2.n}/${f2.d}. How much of the whole is it?`;
+  return `We took ${prod.n} of the ${prod.d} equal pieces in the whole: ${f1.n}/${f1.d} of ${f2.n}/${f2.d} = ${prod.n}/${prod.d}${simpStr}`;
 }
 
 function updateButtons() {
@@ -551,8 +593,9 @@ function clearGrid() {
 }
 
 function updateLegend() {
-  document.getElementById('legF1').textContent = `${f1.n}/${f1.d}`;
-  document.getElementById('legF2').textContent = `${f2.n}/${f2.d}`;
+  document.getElementById('legStart').textContent = `${f2.n}/${f2.d}`;
+  document.getElementById('legCut').textContent   = f1.d;
+  document.getElementById('legTake').textContent  = f1.n;
 }
 
 // ── Speed label ───────────────────────────────────────────────────────────────
