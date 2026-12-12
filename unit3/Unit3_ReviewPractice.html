@@ -99,6 +99,11 @@
   input.ans:focus { outline: none; border-color: #60a5fa; }
   input.ans.ok  { border-color: #4ade80; }
   input.ans.bad { border-color: #f87171; }
+  .opsel { display: inline-flex; border: 3px solid #2d4f8e; border-radius: 10px; overflow: hidden; }
+  .opsel button { background: #142850; color: #94a3b8; border: none; font-size: 26px; font-weight: 800; width: 52px; padding: 4px 0; font-family: inherit; }
+  .opsel button + button { border-left: 3px solid #2d4f8e; }
+  .opsel button.on { background: #F5A623; color: #1F3864; }
+  .opsel.need { border-color: #f87171; }
   .check {
     background: #F5A623; color: #1F3864; border: none; border-radius: 10px;
     padding: 10px 26px; font-size: 21px; font-weight: 800;
@@ -241,6 +246,7 @@ const nice2 = n => Math.abs(r6(n * 100) - Math.round(n * 100)) < 1e-9;
 
 /* answer builders */
 const num  = (v, o = {}) => ({ type: 'fields', layout: 'single', f: [{ v, ...o }] });
+const factor = (v, o = {}) => ({ type: 'fields', layout: 'single', f: [{ v, factor: true, ...o }] }); // student picks × or ÷
 const cash = v => num(v, { pre: '$', money: true });
 const rat  = (a, b) => ({ type: 'fields', layout: 'ratio', f: [{ v: a }, { v: b }] });
 const frac = (n, d) => ({ type: 'fields', layout: 'frac', f: [{ v: n }, { v: d }], equiv: true });
@@ -674,9 +680,16 @@ G['3.4'] = {
   mild: [
     () => {
       const [a, b] = coprime(2, 13), k = ri(2, 10);
+      if (Math.random() < .5) return { // going down: ÷ k (or × 1/k)
+        q: `What is the factor from ${R(a * k, b * k)} to ${R(a, b)}?`,
+        ans: factor(1 / k), help: 'Choose × or ÷, then type the number.',
+        hint: `The terms get smaller. What do you divide ${a * k} by to get ${a}? Check that the same number works on ${b * k}.`,
+        trap: v => v[0] === a * k - a ? `${a * k - a} is how much it went <i>down by</i>. The factor is what you multiply or divide by.` : null,
+        steps: [`The terms get smaller, so this is a partition.`, `${a * k} ÷ ${k} = ${a}.`, `Check the other term: ${b * k} ÷ ${k} = ${b} ✓`, `The factor is ÷ ${k} (the same as × ${fr(1, k)}).`]
+      };
       return {
         q: `What is the factor from ${R(a, b)} to ${R(a * k, b * k)}?`,
-        ans: num(k, { pre: '×' }),
+        ans: factor(k), help: 'Choose × or ÷, then type the number.',
         hint: `What do you multiply ${a} by to get ${a * k}? Check that the same number works on ${b}.`,
         trap: v => v[0] === a * k - a ? `${a * k - a} is how much it went <i>up by</i>. The factor is what you <i>multiply</i> by.` : null,
         steps: [`Factor = new term ÷ old term.`, `${a * k} ÷ ${a} = ${k}.`, `Check the other term: ${b} × ${k} = ${b * k} ✓`, `The factor is × ${k}.`]
@@ -825,10 +838,10 @@ G['3.5'] = {
       const k = m2 / m1;
       return {
         q: `Find the factor from ${R(p * m1, q * m1)} to ${R(p * m2, q * m2)}. (It's a decimal.)`,
-        ans: num(r6(k), { pre: '×' }), help: 'You can type a decimal or a fraction like 3/2.',
+        ans: factor(r6(k)), help: 'Choose × or ÷, then type the number. A decimal or a fraction like 3/2 is fine.',
         hint: `Factor = new term ÷ old term. Try ${p * m2} ÷ ${p * m1}. Or go down to ${R(p, q)} first, then up.`,
         trap: v => v[0] === p * m2 - p * m1 ? `${p * m2 - p * m1} is the difference. The factor is what you multiply by.` : null,
-        steps: [`Factor = new ÷ old = ${p * m2} ÷ ${p * m1} = ${f(k)}.`, `Check: ${q * m1} × ${f(k)} = ${q * m2} ✓`, `(Another route: ÷ ${m1} down to ${R(p, q)}, then × ${m2} up.)`, `The factor is × ${f(k)}.`]
+        steps: [`Factor = new ÷ old = ${p * m2} ÷ ${p * m1} = ${f(k)}.`, `Check: ${q * m1} × ${f(k)} = ${q * m2} ✓`, `(Another route: ÷ ${m1} down to ${R(p, q)}, then × ${m2} up.)`, m2 === 1 ? `The factor is × ${f(k)} — the same as ÷ ${m1}.` : `The factor is × ${f(k)}.`]
       };
     },
     () => { // fraction factor < 1
@@ -836,9 +849,9 @@ G['3.5'] = {
       const s = ri(1, 3);
       return {
         q: `Find the factor from ${R(p * m1 * s, q * m1 * s)} to ${R(p * m2 * s, q * m2 * s)}. (It's less than 1.)`,
-        ans: num(m2 / m1, { tol: .01 }), help: 'Type a fraction like 2/3, or a decimal.',
-        hint: `The ratio gets smaller, so the factor is less than 1. Try new ÷ old: ${p * m2 * s} ÷ ${p * m1 * s}, and simplify.`,
-        steps: [`Factor = new ÷ old = ${fr(p * m2 * s, p * m1 * s)}.`, `In simplest form that's ${fr(m2, m1)}.`, `Check: ${q * m1 * s} × ${fr(m2, m1)} = ${q * m2 * s} ✓`, `The factor is × ${fr(m2, m1)}.`]
+        ans: factor(m2 / m1, { tol: .01 }), help: m2 === 1 ? 'Choose × or ÷, then type the number.' : 'Choose × or ÷, then type the number. A fraction like 2/3 is fine.',
+        hint: m2 === 1 ? `The ratio gets smaller. What do you divide ${p * m1 * s} by to get ${p * m2 * s}?` : `The ratio gets smaller, so the factor is less than 1. Try new ÷ old: ${p * m2 * s} ÷ ${p * m1 * s}, and simplify.`,
+        steps: [`Factor = new ÷ old = ${fr(p * m2 * s, p * m1 * s)}.`, `In simplest form that's ${fr(m2, m1)}.`, `Check: ${q * m1 * s} × ${fr(m2, m1)} = ${q * m2 * s} ✓`, m2 === 1 ? `The factor is × ${fr(1, m1)} — the same as ÷ ${m1}.` : `The factor is × ${fr(m2, m1)}.`]
       };
     },
     () => { // clearing decimals
@@ -869,7 +882,7 @@ G['3.5'] = {
       const k = m2 / m1;
       return {
         q: `Jo says the factor from ${R(p * m1, q * m1)} to ${R(p * m2, q * m2)} is ${p * m2 - p * m1}, because ${p * m2} − ${p * m1} = ${p * m2 - p * m1}. Find the real factor.`,
-        ans: num(r6(k), { pre: '×' }), help: 'A decimal or a fraction is fine.',
+        ans: factor(r6(k)), help: 'Choose × or ÷, then type the number. A decimal or a fraction is fine.',
         hint: `A factor multiplies. What times ${p * m1} gives ${p * m2}?`,
         trap: v => v[0] === p * m2 - p * m1 ? `That's Jo's answer — a difference, not a factor.` : null,
         steps: [`Jo found how much the first term went up, not a factor.`, `Factor = ${p * m2} ÷ ${p * m1} = ${f(k)}.`, `Check: ${q * m1} × ${f(k)} = ${q * m2} ✓`]
@@ -1088,7 +1101,7 @@ G['3.7'] = {
       const [p, q] = coprime(2, 9), m1 = ri(2, 5); let m2; do m2 = ri(2, 8); while (m2 === m1);
       return {
         q: `${R(p, q)} iterated by ${m1} is ${R(p * m1, q * m1)}, and iterated by ${m2} is ${R(p * m2, q * m2)}. Add them. What <b>factor</b> takes ${R(p, q)} to the sum?`,
-        ans: num(m1 + m2, { pre: '×' }),
+        ans: factor(m1 + m2), help: 'Choose × or ÷, then type the number.',
         hint: `Add the two ratios first. Then: what times ${p} gives the new first term?`,
         steps: [`Sum: ${R(p * (m1 + m2), q * (m1 + m2))}.`, `${p * (m1 + m2)} ÷ ${p} = ${m1 + m2}.`, `The factor is × ${m1 + m2} — the two factors add: ${m1} + ${m2}. (${m1} batches plus ${m2} batches is ${m1 + m2} batches.)`]
       };
@@ -1337,9 +1350,9 @@ G['3.10'] = {
       const k = s2 / s1;
       return {
         q: `What <b>factor</b> scales a recipe from ${s1} servings to ${s2} servings?`,
-        ans: num(r6(k), { pre: '×', tol: .01 }), help: 'A fraction like 1/4 or a decimal is fine.',
-        hint: `What do you multiply ${s1} by to get ${s2}? (If it's smaller, the factor is less than 1.)`,
-        steps: [`Factor = new ÷ old = ${s2} ÷ ${s1}.`, k >= 1 ? `${s2} ÷ ${s1} = ${f(k)}.` : `${s2} ÷ ${s1} = ${fr(1, s1 / s2)} (or ÷ ${s1 / s2}).`, `Factor: × ${k >= 1 ? f(k) : fr(1, s1 / s2)}.`]
+        ans: factor(r6(k), { tol: .01 }), help: 'Choose × or ÷, then type the number.',
+        hint: k >= 1 ? `What do you multiply ${s1} by to get ${s2}?` : `The recipe gets smaller. What do you divide ${s1} by to get ${s2}?`,
+        steps: [`Factor = new ÷ old = ${s2} ÷ ${s1}.`, k >= 1 ? `${s2} ÷ ${s1} = ${f(k)}.` : `${s2} ÷ ${s1} = ${fr(1, s1 / s2)} (or ÷ ${s1 / s2}).`, k >= 1 ? `Factor: × ${f(k)}.` : `Factor: ÷ ${s1 / s2} (the same as × ${fr(1, s1 / s2)}).`]
       };
     },
     () => {
@@ -1947,7 +1960,7 @@ function newProblem(sameType) {
   const fn = G[S.gen.sec][S.gen.lvl][S.gen.idx];
   let p, tries = 0;
   do p = fn(); while (sameType && S.p && p.q === S.p.q && tries++ < 12);
-  S.p = p; S.wrong = 0; S.solved = false; S.shown = false; S.walkStep = 0;
+  S.p = p; S.wrong = 0; S.solved = false; S.shown = false; S.walkStep = 0; S.op = null;
   S.st.seen++;
   renderProblem();
 }
@@ -1974,7 +1987,7 @@ function renderProblem() {
   } else {
     const box = document.createElement('div'); box.className = 'fields' + (p.ans.layout === 'list' ? ' list' : '');
     const mk = fd => { const i = document.createElement('input'); i.className = 'ans'; i.type = 'text'; i.inputMode = 'decimal'; i.autocomplete = 'off'; i.setAttribute('aria-label', fd.lab || 'answer'); i.addEventListener('keydown', e => { if (e.key === 'Enter') checkFields(); }); i.addEventListener('input', () => i.classList.remove('ok', 'bad')); return i; };
-    const wrapF = (fd, inp) => { const s = document.createElement('span'); s.className = 'frow'; if (fd.lab) s.insertAdjacentHTML('beforeend', `<span class="lab">${fd.lab}</span>`); if (fd.pre) s.insertAdjacentHTML('beforeend', `<span>${fd.pre}</span>`); s.appendChild(inp); if (fd.post) s.insertAdjacentHTML('beforeend', `<span>${fd.post}</span>`); return s; };
+    const wrapF = (fd, inp) => { const s = document.createElement('span'); s.className = 'frow'; if (fd.lab) s.insertAdjacentHTML('beforeend', `<span class="lab">${fd.lab}</span>`); if (fd.factor) s.appendChild(opSel(inp)); else if (fd.pre) s.insertAdjacentHTML('beforeend', `<span>${fd.pre}</span>`); s.appendChild(inp); if (fd.post) s.insertAdjacentHTML('beforeend', `<span>${fd.post}</span>`); return s; };
     S.inputs = [];
     if (p.ans.layout === 'frac') {
       const fbx = document.createElement('span'); fbx.className = 'ffrac';
@@ -1996,14 +2009,34 @@ function renderProblem() {
   renderStats();
 }
 
+function opSel(inp) {
+  const box = document.createElement('span'); box.className = 'opsel'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'multiply or divide');
+  const set = o => { S.op = o; box.classList.remove('need'); box.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.op === o)); inp.classList.remove('ok', 'bad'); };
+  ['×', '÷'].forEach(o => { const b = document.createElement('button'); b.type = 'button'; b.textContent = o; b.dataset.op = o; b.onclick = () => { set(o); inp.focus({ preventScroll: true }); }; box.appendChild(b); });
+  // typing a sign in the box picks it too: "÷4", "/4", "x 1/4", "*0.25"
+  inp.addEventListener('input', () => { const m = inp.value.match(/^\s*([×x*÷\/])\s*/i); if (m) { set(/[÷\/]/.test(m[1]) ? '÷' : '×'); inp.value = inp.value.slice(m[0].length); } });
+  S.opSet = set; S.opBox = box;
+  return box;
+}
+
 function near(a, b, tol) { return Math.abs(a - b) <= tol + 1e-9; }
 
 function checkFields() {
   if (S.solved) return;
   const p = S.p, vals = S.inputs.map(i => parseNum(i.value));
   if (vals.some(v => isNaN(v))) { $('fb').className = 'fb bad'; $('fb').textContent = 'Fill in every box with a number first.'; return; }
-  let ok, each;
-  if (p.ans.equiv) {
+  let ok, each, note = null;
+  const fq = p.ans.f[0];
+  if (fq.factor) {
+    if (!S.op) { S.opBox.classList.add('need'); $('fb').className = 'fb bad'; $('fb').textContent = 'Choose × or ÷ first.'; return; }
+    const tol = fq.tol != null ? fq.tol : 1e-6, v = vals[0];
+    const eff = S.op === '÷' ? (v === 0 ? NaN : 1 / v) : v;
+    ok = near(eff, fq.v, tol);
+    // same number, wrong sign → direction slip (e.g. × 4 when it should be ÷ 4)
+    if (!ok && v !== 0 && near(S.op === '÷' ? v : 1 / v, fq.v, tol)) note = `Check the direction. Is the ratio getting bigger or smaller? Then choose × or ÷ to match.`;
+    each = [ok];
+    vals[0] = S.op === '÷' ? -Math.abs(v) : v; // traps look for a × value; a ÷ entry never matches them
+  } else if (p.ans.equiv) {
     const [x, y] = p.ans.f.map(q => q.v);
     ok = vals[1] !== 0 && near(vals[0] * y, vals[1] * x, 1e-6);
     each = [ok, ok];
@@ -2012,7 +2045,7 @@ function checkFields() {
     ok = each.every(Boolean);
   }
   S.inputs.forEach((inp, i) => { inp.classList.remove('ok', 'bad'); inp.classList.add(each[i] ? 'ok' : 'bad'); });
-  result(ok, ok ? null : (p.trap ? p.trap(vals) : null));
+  result(ok, ok ? null : ((p.trap ? p.trap(vals) : null) || note));
 }
 
 function checkMC(i, btn) {
