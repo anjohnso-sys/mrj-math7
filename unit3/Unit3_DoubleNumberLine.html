@@ -5,40 +5,34 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Double Number Line — Mr. J's Math 7</title>
 <style>
+  /* Light projector theme (approved 2026-12-12) */
+  :root {
+    --page: #f4f7fc; --card: #ffffff; --inset: #eaf0fa;
+    --ink: #13213f; --muted: #4a5878; --line: #6f86b0; --field: #5b6f96;
+    --blue: #1f4fbf; --blue-2: #2d6be4; --purple: #5b2bb5;
+    --red: #b3261e; --red-line: #dc2626; --green: #08703f; --green-line: #16a34a;
+    --gold-line: #a86b00; --hl: #ffd75e;
+  }
   * { box-sizing: border-box; }
 
   body {
-    margin: 0;
-    padding: 24px 16px 40px;
-    background: #1F3864;
-    color: #f1f5f9;
     font-family: 'Segoe UI', system-ui, sans-serif;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+    background: var(--page); color: var(--ink);
+    min-height: 100vh; font-size: 20px; line-height: 1.45;
+    margin: 0; padding: 0 0 48px; user-select: none;
   }
+  .band { background: linear-gradient(135deg, #1a3a6b 0%, #2d6be4 100%); color: #fff; padding: 22px 16px 26px; margin-bottom: 22px; }
+  .band .in { max-width: 1092px; margin: 0 auto; }
+  .band .kicker { font-size: 17px; font-weight: 600; letter-spacing: .4px; }
+  .band h1 { margin: 2px 0 0; font-size: 36px; color: #fff; line-height: 1.15; }
+  .band .subtitle { margin: 4px 0 0; color: #fff; font-size: 19px; }
+  .wrap { max-width: 1092px; margin: 0 auto; padding: 0 16px; }
 
-  h1 {
-    margin: 0;
-    font-size: 30px;
-    color: #F5A623;
-    text-align: center;
-  }
 
-  .subtitle {
-    margin: 4px 0 20px;
-    color: #94a3b8;
-    font-size: 16px;
-    text-align: center;
-  }
 
   .card {
-    background: #142850;
-    border: 2px solid #2d4f8e;
-    border-radius: 14px;
-    padding: 18px;
-    width: 100%;
-    max-width: 1060px;
+    background: var(--card); border: 2px solid var(--line); border-radius: 14px;
+    padding: 20px 22px; box-shadow: 0 2px 0 rgba(19,33,63,.08);
   }
 
   /* ── SENTENCE ── */
@@ -46,12 +40,12 @@
     text-align: center;
     font-size: 26px;
     font-weight: 600;
-    color: #f1f5f9;
+    color: var(--ink);
     min-height: 36px;
   }
-  .sentence .top    { color: #60a5fa; font-weight: 700; }
-  .sentence .bottom { color: #a78bfa; font-weight: 700; }
-  .sentence .sep    { color: #94a3b8; margin: 0 6px; }
+  .sentence .top    { color: var(--blue); font-weight: 700; }
+  .sentence .bottom { color: var(--purple); font-weight: 700; }
+  .sentence .sep    { color: var(--muted); margin: 0 6px; }
 
   /* ── CANVAS ── */
   .stage {
@@ -63,8 +57,8 @@
     display: block;
     width: 100%;
     height: 370px;
-    background: #0f1a2e;
-    border: 2px solid #2d4f8e;
+    background: #ffffff;
+    border: 2px solid var(--line);
     border-radius: 10px;
     touch-action: none;
     cursor: pointer;
@@ -88,13 +82,13 @@
 
   .ctrl-label {
     font-size: 18px;
-    color: #94a3b8;
+    color: var(--muted);
     font-weight: 600;
   }
 
   .seg {
     display: flex;
-    border: 2px solid #2d4f8e;
+    border: 2px solid var(--field);
     border-radius: 10px;
     overflow: hidden;
   }
@@ -102,17 +96,18 @@
     height: 46px;
     padding: 0 18px;
     border: none;
-    background: #0f1a2e;
-    color: #94a3b8;
+    background: #fff;
+    color: var(--muted);
     font-family: inherit;
-    font-size: 17px;
+    font-size: 18px;
     font-weight: 600;
     cursor: pointer;
   }
-  .seg button + button { border-left: 2px solid #2d4f8e; }
-  .seg button.on { background: #2d4f8e; color: #F5A623; }
+  .seg button + button { border-left: 2px solid var(--field); }
+  .seg button.on { background: var(--blue); color: #fff; }
+  .seg button:focus-visible { outline: 4px solid var(--blue-2); outline-offset: -4px; }
 
-  /* Given-ratio boxes, parked on the white tick by the draw loop */
+  /* Given-ratio boxes, parked on the given-ratio tick by the draw loop */
   .term {
     position: absolute;
     display: flex;
@@ -121,16 +116,16 @@
     transform: translate(-50%, -50%);
     padding: 0 6px;
     height: 40px;
-    background: #0f1a2e;
-    border: 2px dashed #3d5a8c;
+    background: #fff;
+    border: 3px dashed var(--field);
     border-radius: 10px;
     cursor: text;
   }
-  .term:hover { border-color: #7c9bd0; }
+  .term:hover { border-color: var(--ink); }
   .term:focus-within { border-style: solid; }
-  #topBox:focus-within    { border-color: #60a5fa; }
-  #bottomBox:focus-within { border-color: #a78bfa; }
-  .term.bad { border-color: #f87171 !important; }
+  #topBox:focus-within    { border-color: var(--blue-2); }
+  #bottomBox:focus-within { border-color: #7c3aed; }
+  .term.bad { border-color: var(--red-line) !important; background: #fde8e6; }
   .term.hidden { visibility: hidden; }
 
   .term input {
@@ -144,13 +139,13 @@
     padding: 0;
     min-width: 1ch;
   }
-  #topVal    { color: #60a5fa; }
-  #bottomVal { color: #a78bfa; }
+  #topVal    { color: var(--blue); }
+  #bottomVal { color: var(--purple); }
 
   .pct {
     font-size: 22px;
     font-weight: 700;
-    color: #a78bfa;
+    color: var(--purple);
     display: none;
   }
   .percent .pct { display: inline; }
@@ -164,21 +159,21 @@
     border-bottom: 2px dashed transparent;
     outline: none;
     font-family: inherit;
-    font-size: 17px;
-    font-weight: 600;
+    font-size: 18px;
+    font-weight: 700;
     text-align: right;
     padding: 2px 0;
   }
-  .rowlbl:hover, .rowlbl:focus { border-bottom-color: #3d5a8c; }
-  .rowlbl::placeholder { color: #4b6189; font-weight: 500; }
-  #topLbl    { color: #60a5fa; }
-  #bottomLbl { color: #a78bfa; }
+  .rowlbl:hover, .rowlbl:focus { border-bottom-color: var(--field); }
+  .rowlbl::placeholder { color: #6b7894; font-weight: 500; }
+  #topLbl    { color: var(--blue); }
+  #bottomLbl { color: var(--purple); }
 
   .stepper {
     display: flex;
     align-items: center;
-    background: #0f1a2e;
-    border: 2px solid #2d4f8e;
+    background: var(--inset);
+    border: 2px solid var(--line);
     border-radius: 10px;
     overflow: hidden;
   }
@@ -188,14 +183,16 @@
     height: 46px;
     border: none;
     background: transparent;
-    color: #f1f5f9;
-    font-size: 24px;
+    color: var(--blue);
+    font-size: 26px;
+    font-weight: 800;
     font-family: inherit;
     cursor: pointer;
     transition: background .12s;
   }
-  .step-btn:hover:not(:disabled) { background: #2d4f8e; }
-  .step-btn:disabled { color: #3f5578; cursor: default; }
+  .step-btn:hover:not(:disabled) { background: #d6e2f7; }
+  .step-btn:disabled { color: #a9b5cc; cursor: default; }
+  .step-btn:focus-visible { outline: 4px solid var(--blue-2); outline-offset: -4px; }
 
   .step-val {
     min-width: 64px;
@@ -204,13 +201,13 @@
     font-weight: 700;
     padding: 0 4px;
   }
-  #moveVal { color: #F5A623; }
+  #moveVal { color: #9a4a00; }
 
   .fr {
     display: inline-flex;
     flex-direction: column;
     vertical-align: middle;
-    font-size: 15px;
+    font-size: 16px;
     line-height: 1.05;
     margin-left: 1px;
   }
@@ -219,34 +216,38 @@
   .btn {
     height: 46px;
     padding: 0 18px;
-    border: 2px solid #2d4f8e;
-    border-radius: 10px;
-    background: #0f1a2e;
-    color: #f1f5f9;
     font-family: inherit;
-    font-size: 16px;
     font-weight: 600;
     cursor: pointer;
-    transition: background .12s, border-color .12s;
+    border: 2px solid var(--field);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--ink);
+    font-size: 19px;
+    transition: transform 0.1s, background 0.15s;
   }
-  .btn:hover { background: #2d4f8e; }
-  .btn.on { border-color: #F5A623; color: #F5A623; }
+  .btn:focus-visible { outline: 4px solid var(--blue-2); outline-offset: 2px; }
+  .btn:hover { background: #e8f0ff; border-color: var(--blue-2); }
+  .btn.on { border: 3px solid var(--gold-line); background: #fff4d6; color: #8a4300; }
 
   .hint {
     margin-top: 16px;
-    color: #7f93b0;
-    font-size: 14px;
+    color: var(--muted);
+    font-size: 16px;
     text-align: center;
   }
-  .foot { margin-top: 18px; font-size: 0.82rem; color: #94a3b8; text-align: center; }
-  .foot a { color: #F5A623; text-decoration: none; }
-  .foot a:hover { text-decoration: underline; }
+  .foot { text-align: center; color: var(--muted); font-size: 16px; margin-top: 24px; }
+  .foot a { color: var(--blue); font-weight: 600; }
 </style>
 </head>
 <body>
 
-<h1>Double Number Line</h1>
-<p class="subtitle">Ratios, Rates and Percent — Unit 3 · Grade 7 Math</p>
+<header class="band"><div class="in">
+  <div class="kicker">Mr. J's Math 7 &middot; Unit 3</div>
+  <h1>Double Number Line</h1>
+  <div class="subtitle">Ratios, Rates and Percent</div>
+</div></header>
+<div class="wrap">
 
 <div class="card">
   <div class="sentence" id="sentence"></div>
@@ -293,20 +294,24 @@
 
   <div class="hint"><b>Partition</b> cuts each copy of the ratio into equal parts (4 : 6 in 2 parts → 2 : 3). <b>Iterate</b> steps the gold pin along those parts.<br>
     Drag the pin right to iterate (×2, ×3 …) or left toward 0 to partition (÷2, ÷3 …) · ← → iterate, ↑ ↓ partition.<br>
-    Click the numbers on the white tick to type a new ratio (whole numbers, decimals, or fractions like 1/2) · click “add label” to name each row.<br>
+    Click the numbers on the dark tick (the given ratio) to type a new ratio (whole numbers, decimals, or fractions like 1/2) · click “add label” to name each row.<br>
     “? Factor / Top / Bottom” keep that part secret at the pin — tap a ? to reveal it; moving the pin hides it again.</div>
 </div>
 
 <p class="foot"><a href="../index.html">&larr; Back to Mr. J's Math 7</a></p>
+</div>
 
 <script>
 // ── Constants ────────────────────────────────────────────────────────────────
 const MAX_FACTOR = 20;     // the pin can travel out to 20 copies of the ratio
 const MAX_SPLIT  = 10;
-const COL_TOP    = '#60a5fa';
-const COL_BOT    = '#a78bfa';
-const COL_GOLD   = '#F5A623';
-const COL_LINE   = '#7c9bd0';
+const COL_TOP    = '#1f4fbf';
+const COL_BOT    = '#5b2bb5';
+const COL_GOLD   = '#a86b00';   // arcs, pin and outlines (lines only)
+const COL_GOLD_T = '#8a4300';   // text in the gold family (old gold is unreadable on white)
+const COL_PIN    = '#ffd75e';   // pin fill
+const COL_LINE   = '#13213f';
+const COL_BG     = '#ffffff';
 
 const PRESETS = {
   ratio:   { top: '3',  bottom: '2',   topLbl: '',       bottomLbl: '' },
@@ -690,9 +695,9 @@ function drawFactorArc(xa, xb, baseY, dir, text, hMin = 22, hMax = 56) {
   if (text === '?') { qBoxes.factor.push(drawQuestion(mid, ly + 2, 22)); return; }
   ctx.font = font(700, 22);
   const w  = ctx.measureText(text).width;
-  ctx.fillStyle = '#0f1a2e';
+  ctx.fillStyle = COL_BG;
   ctx.fillRect(mid - w / 2 - 6, ly - 24, w + 12, 32);
-  ctx.fillStyle = COL_GOLD;
+  ctx.fillStyle = COL_GOLD_T;
   ctx.textAlign = 'center';
   ctx.fillText(text, mid, ly);
 }
@@ -708,14 +713,14 @@ function factorSteps() {
 function drawQuestion(cx, y, size) {
   const w = size * 1.5, h = size * 1.45;
   const box = { x: cx - w / 2, y: y - size * 1.08, w, h };
-  ctx.fillStyle   = '#0f1a2e';
+  ctx.fillStyle   = '#fff4d6';
   ctx.strokeStyle = COL_GOLD;
   ctx.lineWidth   = 3;
   ctx.beginPath();
   ctx.roundRect(box.x, box.y, box.w, box.h, 8);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = COL_GOLD;
+  ctx.fillStyle = COL_GOLD_T;
   ctx.font      = font(700, size);
   ctx.textAlign = 'center';
   ctx.fillText('?', cx, y);
@@ -779,7 +784,7 @@ function draw() {
     const zero   = s === 0;
     const len    = given || zero ? 18 : whole ? 15 : 9;
 
-    ctx.strokeStyle = given || zero ? '#f1f5f9' : whole ? COL_LINE : '#5f83bd';
+    ctx.strokeStyle = given || zero ? '#13213f' : whole ? '#13213f' : '#4a5878';
     ctx.lineWidth   = given || zero ? 4 : whole ? 4 : 2.5;
     ctx.beginPath();
     ctx.moveTo(px, lineY - len);
@@ -818,8 +823,8 @@ function draw() {
   ctx.moveTo(pinX, topY + 8);
   ctx.lineTo(pinX, botY - VAL_SIZE - 6);
   ctx.stroke();
-  ctx.fillStyle   = COL_GOLD;
-  ctx.strokeStyle = '#0f1a2e';
+  ctx.fillStyle   = COL_PIN;
+  ctx.strokeStyle = '#13213f';
   ctx.lineWidth   = 3;
   ctx.beginPath();
   ctx.arc(pinX, lineY, 10, 0, Math.PI * 2);
@@ -844,9 +849,10 @@ function draw() {
 
   function pill(p, cx, y, color, sfx) {
     const w = numWidth(p, SEL_SIZE, 700, '', sfx);
-    ctx.fillStyle   = '#0f1a2e';
+    ctx.fillStyle   = COL_BG;
     ctx.strokeStyle = COL_GOLD;
-    ctx.lineWidth   = 2.5;
+    ctx.lineWidth   = 3;
+
     ctx.beginPath();
     ctx.roundRect(cx - w / 2 - 9, y - SEL_SIZE * 1.02, w + 18, SEL_SIZE * 1.4, 8);
     ctx.fill();
