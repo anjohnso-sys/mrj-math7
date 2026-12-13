@@ -5,29 +5,34 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Swapping Numerators — Mr. J's Math 7</title>
 <style>
+  /* Light projector theme (approved 2026-12-12) */
+  :root {
+    --page: #f4f7fc; --card: #ffffff; --inset: #eaf0fa;
+    --ink: #13213f; --muted: #4a5878; --line: #6f86b0; --field: #5b6f96;
+    --blue: #1f4fbf; --blue-2: #2d6be4; --purple: #5b2bb5;
+    --red: #b3261e; --red-line: #dc2626; --green: #08703f; --green-line: #16a34a;
+    --gold-line: #a86b00; --hl: #ffd75e;
+  }
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
   body {
     font-family: 'Segoe UI', system-ui, sans-serif;
-    background: #1F3864;
-    color: #f1f5f9;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 28px 16px 48px;
-    user-select: none;
+    background: var(--page); color: var(--ink);
+    min-height: 100vh; font-size: 20px; line-height: 1.45;
+    margin: 0; padding: 0 0 48px; user-select: none;
   }
+  .band { background: linear-gradient(135deg, #1a3a6b 0%, #2d6be4 100%); color: #fff; padding: 22px 16px 26px; margin-bottom: 22px; }
+  .band .in { max-width: 992px; margin: 0 auto; }
+  .band .kicker { font-size: 17px; font-weight: 600; letter-spacing: .4px; }
+  .band h1 { margin: 2px 0 0; font-size: 36px; color: #fff; line-height: 1.15; }
+  .band .subtitle { margin: 4px 0 0; color: #fff; font-size: 19px; }
+  .wrap { max-width: 992px; margin: 0 auto; padding: 0 16px; }
 
-  h1 { font-size: 1.5rem; font-weight: 700; color: #F5A623; text-align: center; }
-  .subtitle { font-size: 0.88rem; color: #94a3b8; margin-top: 4px; text-align: center; margin-bottom: 20px; }
 
   /* ── CARD ── */
   .card {
-    background: #142850; border-radius: 14px; padding: 20px 24px;
-    width: 100%; max-width: 960px;
-    border: 1px solid #2d4f8e;
-    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    background: var(--card); border: 2px solid var(--line); border-radius: 14px;
+    padding: 20px 22px; box-shadow: 0 2px 0 rgba(19,33,63,.08);
   }
 
   /* ── FRACTION INPUTS ── */
@@ -37,23 +42,23 @@
   }
   .fraction-fields { display: flex; flex-direction: column; align-items: center; }
   .field { display: flex; align-items: center; gap: 6px; }
-  .field .tag { font-style: italic; font-weight: 700; font-size: 1.1rem; width: 14px; text-align: center; }
+  .field .tag { font-style: italic; font-weight: 700; font-size: 22px; width: 16px; text-align: center; }
   .fraction-fields input {
-    width: 62px; text-align: center; font-size: 1.25rem; font-weight: 700;
-    padding: 7px 4px; border: 2px solid #2d4f8e; border-radius: 7px;
-    background: #0f172a; color: #f1f5f9; font-family: inherit;
+    width: 72px; text-align: center; font-size: 26px; font-weight: 700;
+    padding: 5px 4px; border: 3px solid var(--field); border-radius: 10px;
+    background: #fff; color: var(--ink); font-family: inherit;
     transition: border-color 0.2s; -moz-appearance: textfield;
   }
-  .fraction-fields input:focus { outline: none; border-color: #F5A623; }
+  .fraction-fields input:focus { outline: none; border-color: var(--blue-2); box-shadow: 0 0 0 4px rgba(45,107,228,.25); }
   .fraction-fields input::-webkit-outer-spin-button,
   .fraction-fields input::-webkit-inner-spin-button { -webkit-appearance: none; }
-  .fraction-bar { width: 62px; height: 3px; background: #94a3b8; margin: 4px 0 4px 20px; border-radius: 2px; }
-  .times-sign { font-size: 1.8rem; font-weight: 300; color: #94a3b8; padding: 0 4px; }
+  .fraction-bar { width: 72px; height: 4px; background: var(--ink); margin: 5px 0 5px 22px; border-radius: 2px; }
+  .times-sign { font-size: 32px; font-weight: 400; color: var(--muted); padding: 0 4px; }
 
-  .blue { color: #60a5fa; }
-  .red  { color: #f87171; }
+  .blue { color: var(--blue); }
+  .red  { color: var(--red); }
 
-  .error-msg { color: #f87171; font-size: 0.82rem; text-align: center; min-height: 1.2em; margin-top: 4px; }
+  .error-msg { color: var(--red); font-size: 17px; font-weight: 700; text-align: center; min-height: 1.2em; margin-top: 4px; }
 
   /* ── CONTROLS ── */
   .controls {
@@ -61,63 +66,74 @@
     flex-wrap: wrap; justify-content: center; margin: 12px 0;
   }
   .btn {
-    padding: 11px 24px; border-radius: 9px; border: none;
-    font-size: 0.95rem; font-weight: 700; cursor: pointer;
-    font-family: inherit; transition: transform 0.1s, box-shadow 0.1s;
+    padding: 11px 24px;
+    font-weight: 700;
+    cursor: pointer;
+    font-family: inherit;
+    border: 2px solid var(--field);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--ink);
+    font-size: 19px;
+    transition: transform 0.1s, background 0.15s;
   }
+  .btn:focus-visible { outline: 4px solid var(--blue-2); outline-offset: 2px; }
   .btn:active { transform: scale(0.96); }
   .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
-  .btn-primary { background: #F5A623; color: #1F3864; box-shadow: 0 4px 14px rgba(245,166,35,0.3); }
-  .btn-primary:hover:not(:disabled) { box-shadow: 0 6px 20px rgba(245,166,35,0.5); }
-  .btn-secondary { background: #2d4f8e; color: #f1f5f9; }
-  .btn-secondary:hover:not(:disabled) { background: #3a63b0; }
+  .btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: #1a43a3; }
+  .btn-secondary { background: #fff; color: var(--ink); }
+  .btn-secondary:hover:not(:disabled) { border-color: var(--blue-2); background: #e8f0ff; }
 
-  .toggle { display: inline-flex; border: 2px solid #2d4f8e; border-radius: 9px; overflow: hidden; }
+  .toggle { display: inline-flex; border: 2px solid var(--field); border-radius: 10px; overflow: hidden; background: #fff; }
   .toggle button {
-    padding: 9px 14px; border: none; background: transparent; color: #94a3b8;
-    font-family: inherit; font-size: 0.88rem; font-weight: 700; cursor: pointer;
+    padding: 9px 14px; border: none; background: transparent; color: var(--muted);
+    font-family: inherit; font-size: 17px; font-weight: 700; cursor: pointer;
   }
-  .toggle button.on { background: #2d4f8e; color: #f1f5f9; }
+  .toggle button.on { background: var(--blue); color: #fff; }
 
   /* ── CANVAS ── */
-  canvas { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid #2d4f8e; margin-top: 4px; }
+  canvas { display: block; width: 100%; height: auto; border-radius: 10px; border: 2px solid var(--line); margin-top: 4px; }
 
   /* ── STEP LABEL ── */
   .step-label {
-    text-align: center; font-size: 1.05rem; font-weight: 600;
-    color: #f1f5f9; min-height: 2.8em; margin-top: 12px; line-height: 1.5;
+    text-align: center; font-size: 21px; font-weight: 600;
+    color: var(--ink); min-height: 2.8em; margin-top: 12px; line-height: 1.5;
   }
   .step-label b, .step-label i { font-size: 1.15em; }
-  .step-count { color: #F5A623; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; display: block; }
+  .step-count { color: #8a4300; font-size: 16px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; display: block; }
 
   /* ── EQUATION STRIP ── */
   .equation-strip {
     min-height: 4.2em; margin-top: 10px; padding: 10px 8px;
     display: flex; align-items: center; justify-content: center;
-    gap: 10px; flex-wrap: wrap; font-size: 1.45rem; font-weight: 700;
-    background: #0f1a2e; border-radius: 10px;
+    gap: 10px; flex-wrap: wrap; font-size: 28px; font-weight: 700;
+    background: var(--inset); border-radius: 12px;
   }
   .eq-frac { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.1; }
-  .eq-frac .bar { width: 100%; min-width: 24px; height: 3px; background: #f1f5f9; margin: 3px 0; border-radius: 2px; }
-  .eq-op { color: #94a3b8; font-weight: 400; }
+  .eq-frac .bar { width: 100%; min-width: 24px; height: 3px; background: var(--ink); margin: 3px 0; border-radius: 2px; }
+  .eq-op { color: var(--muted); font-weight: 400; }
   .eq-term { display: inline-flex; align-items: center; gap: 8px; animation: pop 0.45s ease-out; }
-  .eq-dot { color: #94a3b8; font-weight: 400; margin: 0 2px; }
+  .eq-dot { color: var(--muted); font-weight: 400; margin: 0 2px; }
   .letters .eq-frac span:not(.bar):not(.eq-dot) { font-style: italic; font-family: Georgia, 'Times New Roman', serif; }
   @keyframes pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
   @media (max-width: 600px) {
     .card { padding: 16px 12px; }
-    .equation-strip { font-size: 1.1rem; gap: 6px; }
+    .equation-strip { font-size: 20px; gap: 6px; }
   }
-  .foot { margin-top: 18px; font-size: 0.82rem; color: #94a3b8; text-align: center; }
-  .foot a { color: #F5A623; text-decoration: none; }
-  .foot a:hover { text-decoration: underline; }
+  .foot { text-align: center; color: var(--muted); font-size: 16px; margin-top: 24px; }
+  .foot a { color: var(--blue); font-weight: 600; }
 </style>
 </head>
 <body>
 
-<h1>Swapping Numerators</h1>
-<p class="subtitle">Grades 7–8 · An area-model proof</p>
+<header class="band"><div class="in">
+  <div class="kicker">Mr. J's Math 7 &middot; Unit 2</div>
+  <h1>Swapping Numerators</h1>
+  <div class="subtitle">Grades 7–8 · An area-model proof</div>
+</div></header>
+<div class="wrap">
 
 <div class="card">
   <div class="inputs-row">
@@ -154,20 +170,22 @@
 </div>
 
 <p class="foot"><a href="../index.html">&larr; Back to Mr. J's Math 7</a></p>
+</div>
 
 <script>
 'use strict';
 
 // ── Canvas colours ────────────────────────────────────────────────────────────
 const C = {
-  bg:     '#0f1a2e',
-  line:   '#e2e8f0',
-  muted:  '#94a3b8',
-  blue:   '#60a5fa',
-  red:    '#f87171',
-  purple: '#a78bfa',
-  gold:   '#F5A623',
-  text:   '#f1f5f9',
+  bg:      '#ffffff',
+  line:    '#13213f',
+  muted:   '#4a5878',
+  blue:    '#1f4fbf',
+  red:     '#b3261e',
+  purple:  '#5b2bb5',
+  gold:    '#a86b00',   // outlines only, never text
+  text:    '#13213f',
+  onPiece: '#ffffff',
 };
 // a and b travel together (blue), c and d travel together (red)
 const LETTER_COLOR = { a: C.blue, b: C.blue, c: C.red, d: C.red };
@@ -345,12 +363,12 @@ function drawGrid(L, panel, colP, rowP, alpha) {
   const { U, w, h } = L;
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.fillStyle = 'rgba(226,232,240,0.09)';
+  ctx.fillStyle = '#eaf0fa';
   ctx.fillRect(x0, y0, U, U);
 
   // Column cuts (grow downward one after another)
   const nCols = v.b;
-  ctx.strokeStyle = 'rgba(96,165,250,0.85)'; ctx.lineWidth = 2;
+  ctx.strokeStyle = '#2d6be4'; ctx.lineWidth = 2;
   for (let i = 1; i < nCols; i++) {
     const t = clamp01(colP * nCols - (i - 1) * 0.7);
     if (t <= 0) continue;
@@ -361,7 +379,7 @@ function drawGrid(L, panel, colP, rowP, alpha) {
   }
   // Row cuts (grow rightward one after another)
   const nRows = v.d;
-  ctx.strokeStyle = 'rgba(248,113,113,0.85)';
+  ctx.strokeStyle = '#dc2626';
   for (let j = 1; j < nRows; j++) {
     const t = clamp01(rowP * nRows - (j - 1) * 0.7);
     if (t <= 0) continue;
@@ -396,24 +414,24 @@ function shadeRows(L, panel, count, p, rgba) {
     ctx.fillRect(x0, y0 + j * L.h, L.U, L.h);
   }
 }
-const BLUE_FILL = (a) => `rgba(96,165,250,${a})`;
-const RED_FILL  = (a) => `rgba(248,113,113,${a})`;
+const BLUE_FILL = (a) => `rgba(45,107,228,${a * 0.85})`;
+const RED_FILL  = (a) => `rgba(220,38,38,${a * 0.7})`;
 
 // One overlap piece, optionally numbered
 function drawPiece(x, y, L, n, alpha, ghost) {
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.fillStyle = ghost ? 'rgba(139,92,246,0.18)' : 'rgba(139,92,246,0.92)';
+  ctx.fillStyle = ghost ? 'rgba(124,58,237,0.14)' : 'rgba(124,58,237,0.88)';
   ctx.fillRect(x + 1, y + 1, L.w - 2, L.h - 2);
-  ctx.strokeStyle = ghost ? 'rgba(167,139,250,0.55)' : C.gold;
-  ctx.lineWidth = ghost ? 1.5 : 2;
+  ctx.strokeStyle = ghost ? 'rgba(91,43,181,0.6)' : C.gold;
+  ctx.lineWidth = ghost ? 2 : 3;
   if (ghost) ctx.setLineDash([4, 4]);
   ctx.strokeRect(x + 1, y + 1, L.w - 2, L.h - 2);
   ctx.setLineDash([]);
   const m = Math.min(L.w, L.h);
   if (!ghost && m >= 18) {
     setFont(Math.round(Math.min(22, m * 0.5)), false);
-    ctx.fillStyle = C.text; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = C.onPiece; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(String(n), x + L.w / 2, y + L.h / 2 + 1);
   }
   ctx.restore();
@@ -428,7 +446,8 @@ function draw() {
   ctx.fillRect(0, 0, W, H);
 
   // Divider between the two panels
-  ctx.strokeStyle = 'rgba(45,79,142,0.9)'; ctx.lineWidth = 2;
+  ctx.strokeStyle = '#6f86b0'; ctx.lineWidth = 3;
+
   ctx.beginPath(); ctx.moveTo(PANEL_W, 20); ctx.lineTo(PANEL_W, H - 20); ctx.stroke();
 
   const s1 = sp(1), s2 = sp(2), s3 = sp(3), sw = sp(4), s4 = sp(5), s5 = sp(6);
