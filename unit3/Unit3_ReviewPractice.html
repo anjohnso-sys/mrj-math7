@@ -439,12 +439,14 @@ const sdCmp = items => `<div class="sd-cmp">${items.map(i => `<div class="${i.wi
 function sdTape(parts, o = {}) {
   const tot = parts.reduce((s, p) => s + p.v, 0), W = o.w || 360, x0 = 6;
   let x = x0, s = '';
-  const ws = parts.map(p => Math.max(70, (p.v / tot) * W));
-  const sc = W / ws.reduce((a, b) => a + b, 0);
+  // each part is at least wide enough for its text; the rest is shared out by size
+  const need = parts.map(p => Math.max(56, String(p.t != null ? p.t : sdTxt(p.v)).length * 13 + 18, p.label ? String(p.label).length * 9 + 14 : 0));
+  const ws = parts.map((p, i) => Math.max(need[i], (p.v / tot) * W));
+  const sc = 1;
   parts.forEach((p, i) => {
     const w = ws[i] * sc, c = SDC[p.g || 'n'];
     s += `<rect x="${x}" y="6" width="${w}" height="54" fill="${c.f}" stroke="${c.s}" stroke-width="4"/>`;
-    s += `<text x="${x + w / 2}" y="31" text-anchor="middle" font-size="22" font-weight="800" fill="${c.t}">${esc(p.t != null ? p.t : sdTxt(p.v))}</text>`;
+    s += `<text x="${x + w / 2}" y="${p.label ? 31 : 41}" text-anchor="middle" font-size="22" font-weight="800" fill="${c.t}">${esc(p.t != null ? p.t : sdTxt(p.v))}</text>`;
     if (p.label) s += `<text x="${x + w / 2}" y="52" text-anchor="middle" font-size="16" font-weight="600" fill="${c.t}">${esc(p.label)}</text>`;
     x += w;
   });
