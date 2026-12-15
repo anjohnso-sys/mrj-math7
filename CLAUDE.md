@@ -24,6 +24,7 @@ These titles match the unit cards in `index.html`; keep the two in sync.
 ```
 unit{N}/Unit{N}_{ShortName}.html        ← general tool
 unit{N}/Unit{N}_L{NN}_{ShortName}.html  ← lesson-specific tool
+numbersense/{ShortName}.html             ← all-year tool on the Number Sense card (same on Math 7, 8, 9)
 ```
 Examples: `unit1/Unit1_IntegerChips.html`, `unit1/Unit1_L01_FoldingNumberLine.html`
 
