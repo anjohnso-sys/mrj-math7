@@ -183,6 +183,38 @@
   svg text { font-family: 'Segoe UI', system-ui, sans-serif; }
   svg.dnl { width: 100%; max-width: 720px; height: auto; display: block; }
 
+  /* walkthrough: one step per row, text left, diagram right (stacks on narrow screens) */
+  .walk ol.steps { list-style: none; margin: 0; padding: 0; }
+  .walk ol.steps > li { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; margin: 0 0 12px; padding: 10px 12px; background: #fff; border: 2px solid #c9d5ea; border-radius: 12px; }
+  .walk ol.steps > li:last-child { margin-bottom: 0; }
+  .walk ol.steps > li.now { border-color: var(--blue-2); border-width: 3px; }
+  .walk ol.steps > li.final { border-color: var(--ok-line); border-width: 3px; background: var(--ok-bg); color: var(--ok); font-weight: 700; }
+  .walk .sn { align-self: start; width: 34px; height: 34px; border-radius: 50%; background: var(--blue); color: #fff; font-weight: 800; font-size: 19px; display: flex; align-items: center; justify-content: center; }
+  .walk li.final .sn { background: var(--ok); }
+  .walk .st { min-width: 0; }
+  .walk .sd { justify-self: end; max-width: 100%; overflow-x: auto; }
+  .walk .def { display: block; margin-top: 6px; padding: 4px 10px; border-left: 4px solid var(--purple); background: #f3eefd; color: var(--ink); font-size: 18px; font-weight: 400; border-radius: 0 6px 6px 0; }
+  .walk .def b { color: var(--purple); }
+  .vocab { color: var(--purple); font-weight: 700; }
+  @media (max-width: 720px) {
+    .walk ol.steps > li { grid-template-columns: 34px minmax(0, 1fr); padding: 8px; gap: 6px 10px; }
+    .walk { padding: 12px 10px; }
+    .walk .sd { grid-column: 1 / -1; justify-self: center; }
+  }
+  /* step diagrams */
+  .sdcap { font-size: 17px; font-weight: 700; color: var(--muted); text-align: center; }
+  .sd svg { display: block; height: auto; max-width: 100%; }
+  .sd-calc { display: inline-flex; flex-direction: column; gap: 4px; background: #fff; border: 2px solid var(--line); border-radius: 10px; padding: 8px 16px; font-size: 24px; font-weight: 700; white-space: nowrap; color: var(--ink); }
+  .sd-calc .c { color: var(--muted); font-size: 17px; font-weight: 600; }
+  .sd-calc mark, .sd-cmp mark { background: none; color: inherit; border: 3px solid var(--ok-line); border-radius: 6px; padding: 0 5px; }
+  .sd-calc .ga { color: var(--blue); }
+  .sd-calc .gb { color: var(--purple); }
+  .sd-calc .x { color: var(--bad); text-decoration: line-through; text-decoration-thickness: 3px; }
+  .sd-cmp { display: inline-flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .sd-cmp > div { background: #fff; border: 3px solid var(--line); border-radius: 10px; padding: 6px 14px; text-align: center; font-size: 22px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+  .sd-cmp > div small { display: block; font-size: 16px; color: var(--muted); font-weight: 600; }
+  .sd-cmp > div.win { border-color: var(--ok-line); background: var(--ok-bg); }
+  .sd-cmp > div.lose { border-color: var(--bad-line); }
   .foot { text-align: center; color: var(--muted); font-size: 16px; margin-top: 24px; }
   .foot a { color: var(--blue); font-weight: 600; }
   .confetti { position: fixed; pointer-events: none; font-size: 28px; animation: fall 1.1s ease-out forwards; z-index: 10; }
@@ -316,6 +348,232 @@ function hgrid(n) {
     s += `<rect x="${1 + c * 25}" y="${1 + r * 25}" width="25" height="25" fill="${i < n ? '#2d6be4' : '#ffffff'}" stroke="#9fb3d6" stroke-width="1.5"/>`;
   }
   return s + `<rect x="1" y="1" width="250" height="250" fill="none" stroke="#13213f" stroke-width="2"/></svg>`;
+}
+
+/* ══════════════════════════════════════════════════════════════
+   STEP DIAGRAMS: a small picture beside each walkthrough step
+   A step is a string, or st(text, diagram). In step text, wrap a
+   vocabulary word as [[related terms]] (or [[key|shown words]]):
+   the first time it appears in a walkthrough it is defined in plain
+   words, after that it is just highlighted. Colour groups:
+     a = blue (first terms), b = purple (second terms),
+     q = gold (the unknown), ans = green (the answer), x = red (wrong)
+   ══════════════════════════════════════════════════════════════ */
+const st = (t, d) => ({ t, d });
+const SDC = {
+  a:   { s: '#1f4fbf', f: '#e3ecff', t: '#13213f' },
+  b:   { s: '#5b2bb5', f: '#efe8fd', t: '#13213f' },
+  q:   { s: '#a86b00', f: '#ffd75e', t: '#13213f' },
+  ans: { s: '#16a34a', f: '#e3f6ea', t: '#08703f' },
+  x:   { s: '#dc2626', f: '#fde8e6', t: '#b3261e' },
+  n:   { s: '#9fb0cf', f: '#ffffff', t: '#13213f' },
+};
+const SDARROW = { a: '#1f4fbf', b: '#5b2bb5', ans: '#08703f', x: '#b3261e', q: '#8a4300', n: '#13213f' };
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const sdTxt = v => typeof v === 'number' ? f(v) : String(v);
+const sdLen = v => (v && typeof v === 'object') ? Math.max(sdTxt(v.n).length, sdTxt(v.d).length) : sdTxt(v).length;
+// draw one term (number, text, '?' or {n, d} fraction) centred at x, y
+const sdW = (v, fs = 26) => Math.max(fs * 2, sdLen(v) * fs * .6 + 24);
+function sdTerm(v, x, y, g, h, fs = 26) {
+  const w = sdW(v, fs);
+  let s = '';
+  if (v === '?' && !g) g = 'q';
+  const cc = SDC[g] || null;
+  if (cc) s += `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="8" fill="${cc.f}" stroke="${cc.s}" stroke-width="4"/>`;
+  const col = cc ? cc.t : '#13213f';
+  if (v && typeof v === 'object') {
+    s += `<text x="${x}" y="${y - 7}" text-anchor="middle" font-size="22" font-weight="800" fill="${col}">${esc(sdTxt(v.n))}</text>`;
+    s += `<line x1="${x - w / 2 + 10}" y1="${y + 1}" x2="${x + w / 2 - 10}" y2="${y + 1}" stroke="${col}" stroke-width="3"/>`;
+    s += `<text x="${x}" y="${y + 25}" text-anchor="middle" font-size="22" font-weight="800" fill="${col}">${esc(sdTxt(v.d))}</text>`;
+  } else s += `<text x="${x}" y="${y + fs * .35}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${col}">${esc(sdTxt(v))}</text>`;
+  return { s, w };
+}
+// curved arrow between x1 and x2, bulging up (dir -1) or down (dir 1), with a label pill at the apex
+function sdArc(x1, x2, y, dir, label, g) {
+  const col = SDARROW[g] || SDARROW.n, H = 34, mx = (x1 + x2) / 2, cy = y + dir * H * 2;
+  const ex = x2 + (x1 < x2 ? -4 : 4);
+  let s = `<path d="M${x1} ${y} Q${mx} ${cy} ${ex} ${y}" fill="none" stroke="${col}" stroke-width="4"/>`;
+  // arrowhead along the tangent at the end point
+  const tx = ex - mx, ty = y - cy, L = Math.hypot(tx, ty), ux = tx / L, uy = ty / L;
+  const px = -uy, py = ux, hx = ex + ux * 2, hy = y + uy * 2;
+  s += `<polygon points="${hx},${hy} ${hx - ux * 14 + px * 8},${hy - uy * 14 + py * 8} ${hx - ux * 14 - px * 8},${hy - uy * 14 - py * 8}" fill="${col}"/>`;
+  if (label) {
+    const lw = Math.max(54, String(label).length * 12 + 20), ly = y + dir * H;
+    s += `<rect x="${mx - lw / 2}" y="${ly - 16}" width="${lw}" height="32" rx="16" fill="#fff" stroke="${col}" stroke-width="3"/>`;
+    s += `<text x="${mx}" y="${ly + 7}" text-anchor="middle" font-size="20" font-weight="800" fill="${col}">${esc(label)}</text>`;
+  }
+  return s;
+}
+/* Two equivalent ratios written out: a : b = c : d.
+   t = [a, b, c, d] (or [a, b] for one ratio). o.hl = { index: group }.
+   o.top / o.bot = factor label for the arrow linking the first terms (0 and 2) / second terms (1 and 3).
+   o.topDir / o.botDir = 'l' to point from right to left. o.sep = '=' (default) or a word like '→'.
+   o.names = [first, second] shown as a caption above, like "girls : all". */
+function sdPair(t, o = {}) {
+  const hl = o.hl || {}, fracRow = t.some(v => v && typeof v === 'object'), h = fracRow ? 70 : 50;
+  const topH = o.top ? 74 : 8, botH = o.bot ? 74 : 8, y = topH + h / 2, W0 = 10;
+  let x = W0, xs = [], body = '';
+  const seps = t.length === 4 ? [':', o.sep || '=', ':'] : [':'];
+  t.forEach((v, i) => {
+    const w = sdW(v);
+    xs.push(x + w / 2);
+    body += sdTerm(v, x + w / 2, y, hl[i], h).s;
+    x += w;
+    if (i < seps.length) { const sw = seps[i] === ':' ? 26 : 46; body += `<text x="${x + sw / 2}" y="${y + 9}" text-anchor="middle" font-size="28" font-weight="800" fill="#13213f">${esc(seps[i])}</text>`; x += sw; }
+  });
+  const W = x + W0;
+  let arcs = '';
+  if (o.top && t.length === 4) { const r = o.topDir === 'l'; arcs += sdArc(r ? xs[2] : xs[0], r ? xs[0] : xs[2], y - h / 2 - 4, -1, o.top, o.topG || hl[0] || hl[2] || 'a'); }
+  if (o.bot && t.length === 4) { const r = o.botDir === 'l'; arcs += sdArc(r ? xs[3] : xs[1], r ? xs[1] : xs[3], y + h / 2 + 4, 1, o.bot, o.botG || hl[1] || hl[3] || 'b'); }
+  const H = topH + h + botH;
+  const cap = o.names ? `<div class="sdcap">${o.names[0]} : ${o.names[1]}</div>` : '';
+  return `${cap}<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="ratio diagram">${body}${arcs}</svg>`;
+}
+/* A small calculation card. lines = HTML strings. Use <mark> for the result,
+   <span class="ga"> / <span class="gb"> to colour related terms, <span class="x"> to cross out. */
+const sdCalc = (...lines) => `<div class="sd-calc">${lines.map(l => `<div>${l}</div>`).join('')}</div>`;
+const ga = v => `<span class="ga">${v}</span>`, gb = v => `<span class="gb">${v}</span>`, mk = v => `<mark>${v}</mark>`;
+/* Side-by-side cards to compare. items = [{ top, main, win|lose }] */
+const sdCmp = items => `<div class="sd-cmp">${items.map(i => `<div class="${i.win ? 'win' : i.lose ? 'lose' : ''}">${i.top ? `<small>${i.top}</small>` : ''}${i.main}${i.sub ? `<small>${i.sub}</small>` : ''}</div>`).join('')}</div>`;
+/* Part + part = whole bar. parts = [{ v, label, g }], o.whole = label under the brace */
+function sdTape(parts, o = {}) {
+  const tot = parts.reduce((s, p) => s + p.v, 0), W = o.w || 360, x0 = 6;
+  let x = x0, s = '';
+  const ws = parts.map(p => Math.max(70, (p.v / tot) * W));
+  const sc = W / ws.reduce((a, b) => a + b, 0);
+  parts.forEach((p, i) => {
+    const w = ws[i] * sc, c = SDC[p.g || 'n'];
+    s += `<rect x="${x}" y="6" width="${w}" height="54" fill="${c.f}" stroke="${c.s}" stroke-width="4"/>`;
+    s += `<text x="${x + w / 2}" y="31" text-anchor="middle" font-size="22" font-weight="800" fill="${c.t}">${esc(sdTxt(p.v))}</text>`;
+    if (p.label) s += `<text x="${x + w / 2}" y="52" text-anchor="middle" font-size="16" font-weight="600" fill="${c.t}">${esc(p.label)}</text>`;
+    x += w;
+  });
+  let H = 66;
+  if (o.whole) {
+    s += `<path d="M${x0} 70 v10 H${x} v-10" fill="none" stroke="#13213f" stroke-width="3"/>`;
+    s += `<text x="${(x0 + x) / 2}" y="104" text-anchor="middle" font-size="20" font-weight="800" fill="${o.wholeG ? SDC[o.wholeG].t : '#13213f'}">${esc(o.whole)}</text>`;
+    H = 112;
+  }
+  return `<svg viewBox="0 0 ${x + 6} ${H}" width="${x + 6}" role="img" aria-label="part and whole bar">${s}</svg>`;
+}
+/* Cross products: a/b and c/d side by side with an X. o.hl as in sdPair. */
+function sdCross(t, o = {}) {
+  const hl = o.hl || {}, w = Math.max(...t.map(v => sdW(v))), gap = 70, h = 46;
+  const xL = 10 + w / 2, xR = xL + w + gap, yT = 34, yB = 104, W = xR + w / 2 + 10;
+  let s = '';
+  [[0, xL, yT], [1, xL, yB], [2, xR, yT], [3, xR, yB]].forEach(([i, X, Y]) => { s += sdTerm(t[i], X, Y, hl[i], h).s; });
+  s += `<line x1="${xL - w / 2}" y1="69" x2="${xL + w / 2}" y2="69" stroke="#13213f" stroke-width="3"/><line x1="${xR - w / 2}" y1="69" x2="${xR + w / 2}" y2="69" stroke="#13213f" stroke-width="3"/>`;
+  s += `<text x="${(xL + xR) / 2}" y="78" text-anchor="middle" font-size="26" font-weight="800" fill="#13213f">=</text>`;
+  s += `<line x1="${xL + w / 2 + 2}" y1="${yT + 6}" x2="${xR - w / 2 - 2}" y2="${yB - 6}" stroke="${SDARROW[o.g1 || 'a']}" stroke-width="4"/>`;
+  s += `<line x1="${xL + w / 2 + 2}" y1="${yB - 6}" x2="${xR - w / 2 - 2}" y2="${yT + 6}" stroke="${SDARROW[o.g2 || 'b']}" stroke-width="4" stroke-dasharray="8 5"/>`;
+  return `<svg viewBox="0 0 ${W} 132" width="${W}" role="img" aria-label="cross products">${s}</svg>`;
+}
+/* Double number line. top/bot = labels at each tick (numbers or '?'), pos = tick positions.
+   o.hl = { index: group } boxes both labels at that tick; o.hop = [{ from, to, label, g }] arcs above. */
+function sdLine(pos, top, bot, o = {}) {
+  const L = o.names ? 110 : 30, Rr = L + (o.w || 400), max = Math.max(...pos), X = p => L + (p / max) * (Rr - L), hl = o.hl || {};
+  const yT = o.hop ? 92 : 30, gap = 64;
+  let s = '';
+  if (o.names) {
+    s += `<text x="${L - 18}" y="${yT + 26 + 7}" text-anchor="end" font-size="18" font-weight="700" fill="#1f4fbf">${esc(o.names[0])}</text>`;
+    s += `<text x="${L - 18}" y="${yT + 26 + gap + 7}" text-anchor="end" font-size="18" font-weight="700" fill="#5b2bb5">${esc(o.names[1])}</text>`;
+  }
+  const y1 = yT + 26, y2 = y1 + gap;
+  s += `<line x1="${L - 6}" y1="${y1}" x2="${Rr + 14}" y2="${y1}" stroke="#2d6be4" stroke-width="5"/><line x1="${L - 6}" y1="${y2}" x2="${Rr + 14}" y2="${y2}" stroke="#7c3aed" stroke-width="5"/>`;
+  pos.forEach((p, i) => {
+    const x = X(p);
+    s += `<line x1="${x}" y1="${y1 - 9}" x2="${x}" y2="${y1 + 9}" stroke="#13213f" stroke-width="3"/><line x1="${x}" y1="${y2 - 9}" x2="${x}" y2="${y2 + 9}" stroke="#13213f" stroke-width="3"/>`;
+    s += sdTerm(top[i], x, y1 - 30, hl[i], 36, 20).s + sdTerm(bot[i], x, y2 + 30, hl[i], 36, 20).s;
+  });
+  (o.hop || []).forEach(hp => { s += sdArc(X(pos[hp.from]), X(pos[hp.to]), yT - 6, -1, hp.label, hp.g || 'a'); });
+  const W = Rr + 40;
+  return `<svg viewBox="0 0 ${W} ${y2 + 56}" width="${W}" role="img" aria-label="double number line">${s}</svg>`;
+}
+/* Add (or subtract) ratios term by term, like column addition. rows = [[a, b], ...], last row is the result. */
+function sdStack(rows, o = {}) {
+  const op = o.op || '+', res = rows[rows.length - 1], ins = rows.slice(0, -1);
+  const cellA = v => `<td class="ga">${sdTxt(v)}</td>`, cellB = v => `<td class="gb">${sdTxt(v)}</td>`;
+  let h = `<table style="border-collapse:collapse;font-size:24px;font-weight:800;text-align:right">`;
+  ins.forEach((r, i) => { h += `<tr><td style="padding:0 8px;color:#13213f">${i ? op : ''}</td>${cellA(r[0])}<td style="padding:0 8px">:</td>${cellB(r[1])}</tr>`; });
+  h += `<tr style="border-top:3px solid #13213f"><td></td><td><mark>${sdTxt(res[0])}</mark></td><td style="padding:0 8px">:</td><td><mark>${sdTxt(res[1])}</mark></td></tr></table>`;
+  return `<div class="sd-calc">${h}</div>`;
+}
+/* 10 by 10 percent grid with n squares shaded (g colour) and optional label */
+function sdGrid(n, g = 'a', size = 160) {
+  const c = size / 10, col = SDC[g].s;
+  let s = `<svg viewBox="0 0 ${size + 4} ${size + 4}" width="${size + 4}" role="img" aria-label="hundred grid">`;
+  for (let i = 0; i < 100; i++) { const cx = Math.floor(i / 10), r = i % 10; s += `<rect x="${2 + cx * c}" y="${2 + r * c}" width="${c}" height="${c}" fill="${i < n ? col : '#fff'}" stroke="#9fb3d6" stroke-width="1"/>`; }
+  return s + `<rect x="2" y="2" width="${size}" height="${size}" fill="none" stroke="#13213f" stroke-width="2"/></svg>`;
+}
+
+/* ── vocabulary: one plain definition per word, shown the first time it is used ── */
+const VOCAB = {
+  'ratio': 'compares two amounts, like 3 : 5.',
+  'term': 'one of the numbers in a ratio. In 3 : 5, the terms are 3 and 5.',
+  'first term': 'the number before the colon.',
+  'second term': 'the number after the colon.',
+  'related terms': 'terms in the same spot in two ratios: the two first terms, or the two second terms.',
+  'equivalent ratios': 'ratios that compare amounts the same way, like 1 : 2 and 3 : 6. You get one from the other by multiplying or dividing both terms by the same number.',
+  'factor': 'the number you multiply or divide every term by to get an equivalent ratio.',
+  'iterate': 'make a ratio bigger by multiplying both terms by the same number (more batches).',
+  'partition': 'make a ratio smaller by dividing both terms by the same number (fewer or smaller batches).',
+  'simplest form': 'a ratio is in simplest form when no whole number bigger than 1 divides both terms.',
+  'greatest common factor': 'the biggest whole number that divides both terms with nothing left over.',
+  'part-to-part': 'a ratio that compares one part of a group with another part.',
+  'part-to-whole': 'a ratio that compares one part with the whole group.',
+  'whole': 'all the parts added together.',
+  'batch': 'one copy of the ratio. Two batches of 2 : 3 is 4 : 6.',
+  'cross products': 'in a : b = c : d, multiply a × d and b × c. Equivalent ratios have equal cross products.',
+  'common term': 'a term that is the same number in both ratios, so you can compare the other terms.',
+  'rate': 'a ratio that compares two different kinds of units, like dollars and kilograms.',
+  'unit rate': 'a rate for exactly 1 of something, like $3 for 1 kg.',
+  'percent': 'a ratio out of 100. 35% means 35 : 100.',
+  'benchmark': 'an easy percent to find, like 50%, 25%, 10%, 5% or 1%.',
+  'discount': 'the amount taken off the price.',
+  'tax': 'an amount added on to the price.',
+  'percent change': 'how much something went up or down, as a percent of the starting amount.',
+  'original': 'the starting amount, before the change. It is always 100%.',
+  'proportion': 'two equivalent ratios written as an equation, like 3 : 4 = 9 : 12.',
+  'scale factor': 'the number you multiply by to scale a recipe, map or shape up or down.',
+};
+// renders a list of steps: [[word]] markup becomes highlighted words, with a definition the first time
+function renderSteps(steps, n) {
+  const seen = new Set();
+  return `<ol class="steps">${steps.slice(0, n).map((s0, i) => {
+    const s = typeof s0 === 'string' ? { t: s0 } : s0;
+    const defs = [];
+    // keep short calculations like 30 ÷ 6 = 5 on one line
+    const txt = s.t.replace(/([\d?%)]) ([×÷+−=]) (?=[\d$−?(])/g, '$1&nbsp;$2&nbsp;').replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (m, key, shown) => {
+      const k = key.toLowerCase();
+      if (VOCAB[k] && !seen.has(k)) { seen.add(k); defs.push(`<span class="def">📘 <b>${key[0].toUpperCase() + key.slice(1)}:</b> ${VOCAB[k]}</span>`); }
+      return `<span class="vocab">${shown || key}</span>`;
+    });
+    const cls = i === steps.length - 1 ? 'final' : (i === n - 1 ? 'now' : '');
+    return `<li class="${cls}"><span class="sn">${i + 1}</span><div class="st">${txt}${defs.join('')}</div>${s.d ? `<div class="sd">${s.d}</div>` : ''}</li>`;
+  }).join('')}</ol>`;
+}
+
+/* Shared walkthrough: find a missing term in a : b = c : d.
+   t = all four values, pos = index of the unknown, op = '×' or '÷', k = factor as shown (text).
+   o.find = optional sentence explaining how to find k, o.names = [first, second] labels, o.fmt = value formatter,
+   o.unit = words after the answer in the last step. */
+function walkMissing(t, pos, op, k, o = {}) {
+  const F = o.fmt || (v => typeof v === 'number' ? f(v) : v);
+  const col = 1 - pos % 2, src = pos < 2 ? col + 2 : col, dst = pos < 2 ? col : col + 2, across = pos < 2 ? pos + 2 : pos - 2;
+  const g1 = col === 0 ? 'a' : 'b', g2 = col === 0 ? 'b' : 'a';
+  const show = t.map((v, i) => i === pos ? '?' : F(v, i)), done = t.map((v, i) => F(v, i));
+  // arrows run from the complete ratio to the ratio with the unknown
+  const arr = (which, lbl) => { const g = which === col ? g1 : g2, d = pos < 2 ? 'l' : 'r'; return which === 0 ? { top: lbl, topDir: d, topG: g } : { bot: lbl, botDir: d, botG: g }; };
+  const a1 = arr(col, `${op} ${k}`), a2 = arr(1 - col, `${op} ${k}`);
+  const nm = o.names ? { names: o.names } : {};
+  return [
+    st(`Find the [[related terms]] where you know both numbers: ${done[src]} and ${done[dst]}.`, sdPair(show, { hl: { [src]: g1, [dst]: g1, [pos]: 'q' }, ...nm })),
+    st(o.find || `Find the [[factor]] that turns ${done[src]} into ${done[dst]}. ${op === '÷' ? `It gets smaller, so divide: ${done[src]} ÷ ${k} = ${done[dst]}.` : `It gets bigger, so multiply: ${done[src]} × ${k} = ${done[dst]}.`} The factor is ${op} ${k}.`,
+      sdPair(show, { hl: { [src]: g1, [dst]: g1, [pos]: 'q' }, ...a1, ...nm })),
+    st(`Use the same factor on the other related terms, ${done[across]} and the missing term: ${done[across]} ${op} ${k} = ${done[pos]}.`,
+      sdPair(done, { hl: { [src]: g1, [dst]: g1, [across]: g2, [pos]: 'ans' }, ...a1, ...a2, ...nm })),
+    st(`The missing term is ${done[pos]}${o.unit ? ' ' + o.unit : ''}.`, sdPair(done, { hl: { [pos]: 'ans' }, ...nm })),
+  ];
 }
 
 /* ── shared step text ── */
@@ -704,14 +962,22 @@ G['3.4'] = {
         ans: factor(1 / k), help: 'Choose × or ÷, then type the number.',
         hint: `The terms get smaller. What do you divide ${a * k} by to get ${a}? Check that the same number works on ${b * k}.`,
         trap: v => v[0] === a * k - a ? `${a * k - a} is how much it went <i>down by</i>. The factor is what you multiply or divide by.` : null,
-        steps: [`The terms get smaller, so this is a partition.`, `${a * k} ÷ ${k} = ${a}.`, `Check the other term: ${b * k} ÷ ${k} = ${b} ✓`, `The factor is ÷ ${k} (the same as × ${fr(1, k)}).`]
+        steps: [
+          st(`Look at the first terms, ${a * k} and ${a}. They are [[related terms]].`, sdPair([a * k, b * k, a, b], { hl: { 0: 'a', 2: 'a' } })),
+          st(`The terms get smaller, so divide. ${a * k} ÷ ${a} = ${k}, so ${a * k} ÷ ${k} = ${a}.`, sdPair([a * k, b * k, a, b], { hl: { 0: 'a', 2: 'a' }, top: `÷ ${k}` })),
+          st(`Check the second terms with the same number: ${b * k} ÷ ${k} = ${b}. It works.`, sdPair([a * k, b * k, a, b], { hl: { 0: 'a', 2: 'a', 1: 'b', 3: 'b' }, top: `÷ ${k}`, bot: `÷ ${k}` })),
+          st(`The [[factor]] is ÷ ${k}. That is the same as × ${fr(1, k)}.`, sdCalc(`${mk('÷ ' + k)}`))]
       };
       return {
         q: `What is the factor from ${R(a, b)} to ${R(a * k, b * k)}?`,
         ans: factor(k), help: 'Choose × or ÷, then type the number.',
         hint: `What do you multiply ${a} by to get ${a * k}? Check that the same number works on ${b}.`,
         trap: v => v[0] === a * k - a ? `${a * k - a} is how much it went <i>up by</i>. The factor is what you <i>multiply</i> by.` : null,
-        steps: [`Factor = new term ÷ old term.`, `${a * k} ÷ ${a} = ${k}.`, `Check the other term: ${b} × ${k} = ${b * k} ✓`, `The factor is × ${k}.`]
+        steps: [
+          st(`Look at the first terms, ${a} and ${a * k}. They are [[related terms]].`, sdPair([a, b, a * k, b * k], { hl: { 0: 'a', 2: 'a' } })),
+          st(`The terms get bigger, so multiply. ${a * k} ÷ ${a} = ${k}, so ${a} × ${k} = ${a * k}.`, sdPair([a, b, a * k, b * k], { hl: { 0: 'a', 2: 'a' }, top: `× ${k}` })),
+          st(`Check the second terms with the same number: ${b} × ${k} = ${b * k}. It works.`, sdPair([a, b, a * k, b * k], { hl: { 0: 'a', 2: 'a', 1: 'b', 3: 'b' }, top: `× ${k}`, bot: `× ${k}` })),
+          st(`The [[factor]] is × ${k}.`, sdCalc(`${mk('× ' + k)}`))]
       };
     },
     () => {
@@ -720,7 +986,11 @@ G['3.4'] = {
         q: `${R(a * k, b * k)} was partitioned to ${R(a, b)}. What was each term <b>divided by</b>?`,
         ans: num(k, { pre: '÷' }),
         hint: `What do you divide ${a * k} by to get ${a}?`,
-        steps: [`${a * k} ÷ ? = ${a}.`, `${a * k} ÷ ${k} = ${a}.`, `Check: ${b * k} ÷ ${k} = ${b} ✓`, `Each term was divided by ${k}.`]
+        steps: [
+          st(`Look at the first terms, ${a * k} and ${a}. They are [[related terms]].`, sdPair([a * k, b * k, a, b], { hl: { 0: 'a', 2: 'a' } })),
+          st(`Ask: ${a * k} divided by what is ${a}? ${a * k} ÷ ${a} = ${k}, so ${a * k} ÷ ${k} = ${a}.`, sdPair([a * k, b * k, a, b], { hl: { 0: 'a', 2: 'a' }, top: `÷ ${k}` })),
+          st(`Check the second terms: ${b * k} ÷ ${k} = ${b}. It works.`, sdPair([a * k, b * k, a, b], { hl: { 0: 'a', 2: 'a', 1: 'b', 3: 'b' }, top: `÷ ${k}`, bot: `÷ ${k}` })),
+          st(`Each term was divided by ${k}.`, sdCalc(`${mk('÷ ' + k)}`))]
       };
     },
     () => { // missing term, any position
@@ -732,9 +1002,9 @@ G['3.4'] = {
       return {
         q: `Find the missing term: <span class="rt">${show[0]} : ${show[1]} = ${show[2]} : ${show[3]}</span>`,
         ans: num(ans),
-        hint: `Use the complete pair (${t[src]} and ${t[dst]}) to find the factor. Then use it on ${t[across]}.`,
-        trap: v => v[0] === t[across] + (t[dst] - t[src]) ? `It looks like you added. Equivalent ratios use a factor — multiply or divide.` : null,
-        steps: [`The complete pair: ${t[src]} → ${t[dst]}.`, `${t[src]} ${op} ${k} = ${t[dst]}, so the factor is ${op} ${k}.`, `Use the same factor: ${t[across]} ${op} ${k} = ${ans}.`, `The missing term is ${ans}.`]
+        hint: `${t[src]} and ${t[dst]} are related terms (same spot in each ratio). Find the factor between them, then use it on ${t[across]}.`,
+        trap: v => v[0] === t[across] + (t[dst] - t[src]) ? `It looks like you added. Equivalent ratios use a factor: multiply or divide.` : null,
+        steps: walkMissing(t, pos, op, k)
       };
     },
   ],
@@ -746,7 +1016,12 @@ G['3.4'] = {
         q: `The ratio of ${x} to ${y} is ${R(a, b)}. There are <b>${T}</b> in all. How many are ${y}?`,
         ans: num(b * k),
         hint: `Write a part-to-whole ratio first: ${y} to all. How many are in one batch altogether?`,
-        steps: [`One batch: ${a} ${x} + ${b} ${y} = ${a + b} in all.`, `${y} to all is ${R(b, a + b)} = <span class="rt">? : ${T}</span>.`, `${a + b} × ${k} = ${T}, so the factor is × ${k}.`, `${y}: ${b} × ${k} = ${b * k}.`]
+        steps: [
+          st(`Add the parts to find the [[whole]] for one [[batch]]: ${a} + ${b} = ${a + b}.`, sdTape([{ v: a, label: x }, { v: b, label: y, g: 'b' }], { whole: `${a + b} in all` })),
+          st(`Write a [[part-to-whole]] ratio, ${y} to all: ${R(b, a + b)}. It is equal to <span class="rt">? : ${T}</span>.`, sdPair([b, a + b, '?', T], { hl: { 1: 'b', 3: 'b' }, names: [y, 'all'] })),
+          st(`Use the [[related terms]] ${a + b} and ${T} to find the [[factor]]: ${T} ÷ ${a + b} = ${k}. The factor is × ${k}.`, sdPair([b, a + b, '?', T], { hl: { 1: 'b', 3: 'b' }, bot: `× ${k}`, names: [y, 'all'] })),
+          st(`Use the same factor on the first terms: ${b} × ${k} = ${b * k}.`, sdPair([b, a + b, b * k, T], { hl: { 0: 'a', 1: 'b', 2: 'ans', 3: 'b' }, top: `× ${k}`, bot: `× ${k}`, names: [y, 'all'] })),
+          st(`There are ${b * k} ${y}. Check: ${a * k} + ${b * k} = ${T}.`, sdTape([{ v: a * k, label: x }, { v: b * k, label: y, g: 'ans' }], { whole: `${T} in all` }))]
       };
     },
     () => { // tickets
@@ -755,7 +1030,8 @@ G['3.4'] = {
         q: `${n} tickets cost ${$$(C)}. How much do <b>${n * k} tickets</b> cost?`,
         ans: cash(C * k),
         hint: `What do you multiply ${n} by to get ${n * k}? Do the same to the cost.`,
-        steps: [`Tickets to cost: ${R(n, C)}.`, `${n} × ${k} = ${n * k}, so the factor is × ${k}.`, `Cost: ${$$(C)} × ${k} = ${$$(C * k)}.`]
+        steps: walkMissing([n, C, n * k, C * k], 3, '×', k, { fmt: (v, i) => i % 2 ? $$(v) : f(v), names: ['tickets', 'cost'],
+          find: `Use the [[related terms]] ${n} and ${n * k} to find the [[factor]]: ${n * k} ÷ ${n} = ${k}. The factor is × ${k}.` }).map((s, i) => i === 3 ? st(`${n * k} tickets cost ${$$(C * k)}.`, s.d) : s)
       };
     },
     () => { // floor plan
@@ -764,7 +1040,8 @@ G['3.4'] = {
         q: `A floor plan uses 1 cm for every ${s} m. A room is <b>${L} cm</b> long on the plan. How long is the real room?`,
         ans: num(L * s, { post: ' m' }),
         hint: `Plan to real is ${R(1, s)}. Iterate it so the plan length is ${L}.`,
-        steps: [`Plan (cm) to real (m) is ${R(1, s)}.`, `1 × ${L} = ${L}, so the factor is × ${L}.`, `Real: ${s} × ${L} = ${L * s} m.`]
+        steps: walkMissing([1, s, L, L * s], 3, '×', L, { names: ['plan (cm)', 'real (m)'],
+          find: `Use the [[related terms]] 1 and ${L} to find the [[factor]]: 1 × ${L} = ${L}. The factor is × ${L}.` }).map((x, i) => i === 3 ? st(`The real room is ${L * s} m long.`, x.d) : x)
       };
     },
     () => { // same factor?
@@ -773,7 +1050,13 @@ G['3.4'] = {
         q: `Is ${R(a * k, d)} equivalent to ${R(a, b)}? (Is the same factor on both terms?)`,
         ans: mcFixed([`Yes, the factor is × ${k} on both terms`, 'No, the terms don\'t share one factor'], same ? 0 : 1),
         hint: `Find the factor from ${a} to ${a * k}. Does it also take ${b} to ${d}?`,
-        steps: [`First terms: ${a} × ${k} = ${a * k}.`, `Second terms: ${b} × ${k} = ${b * k}${same ? ' ✓' : `, but the ratio has ${d}`}.`, same ? `<b>Yes</b> — the same factor (× ${k}) works on both.` : `<b>No</b> — they are not equivalent.`]
+        steps: [
+          st(`[[Equivalent ratios]] use one [[factor]] on both terms. Start with the first terms, ${a} and ${a * k}. They are [[related terms]].`, sdPair([a, b, a * k, d], { hl: { 0: 'a', 2: 'a' }, sep: '=?' })),
+          st(`${a} × ${k} = ${a * k}, so the factor for the first terms is × ${k}.`, sdPair([a, b, a * k, d], { hl: { 0: 'a', 2: 'a' }, top: `× ${k}`, sep: '=?' })),
+          st(same ? `Use the same factor on the second terms: ${b} × ${k} = ${b * k}. That matches ${d}.` : `Use the same factor on the second terms: ${b} × ${k} = ${b * k}. The ratio has ${d}, not ${b * k}.`,
+            sdPair([a, b, a * k, d], { hl: { 0: 'a', 2: 'a', 1: 'b', 3: same ? 'ans' : 'x' }, top: `× ${k}`, bot: `× ${k}`, botG: same ? 'b' : 'x', sep: '=?' })),
+          same ? st(`<b>Yes.</b> The same factor, × ${k}, works on both terms.`, sdPair([a, b, a * k, d], { top: `× ${k}`, bot: `× ${k}`, topG: 'ans', botG: 'ans' }))
+               : st(`<b>No.</b> One factor does not work on both terms, so they are not equivalent.`, sdCalc(`${b} × ${k} = ${b * k}`, `<span class="x">${d}</span> ≠ ${b * k}`))]
       };
     },
   ],
@@ -785,7 +1068,9 @@ G['3.4'] = {
         ans: num(b * k),
         hint: `Equivalent ratios are linked by a factor, not by adding. What do you multiply ${a} by to get ${c}?`,
         trap: v => v[0] === b + add ? `That's Kim's answer. Adding the same amount changes the mix.` : null,
-        steps: [`Kim added — but equivalent ratios multiply.`, `${a} × ${k} = ${c}, so the factor is × ${k}.`, `${b} × ${k} = ${b * k}.`, `The missing term is ${b * k}.`]
+        steps: [
+          st(`Kim added ${add} to both terms. Adding does not make [[equivalent ratios]]. You have to multiply or divide.`, sdPair([a, b, c, b + add], { hl: { 3: 'x' }, top: `+ ${add}`, bot: `+ ${add}`, topG: 'x', botG: 'x' })),
+          ...walkMissing([a, b, c, b * k], 3, '×', k, { find: `Use the [[related terms]] ${a} and ${c} to find the [[factor]]: ${c} ÷ ${a} = ${k}. The factor is × ${k}.` }).slice(1)]
       };
     },
     () => { // Rio factor direction
@@ -794,7 +1079,11 @@ G['3.4'] = {
         q: `Rio says the factor from ${R(a * k, b * k)} to ${R(a, b)} is × ${k}. What is the factor really?`,
         ans: mc(`÷ ${k} (the same as × ${fr(1, k)})`, [`× ${k}`, `− ${a * k - a}`, `÷ ${a}`]),
         hint: `Is the ratio getting bigger or smaller? Check: what is ${a * k} × ${k}?`,
-        steps: [`${R(a * k, b * k)} to ${R(a, b)}: the terms get <i>smaller</i>.`, `${a * k} × ${k} = ${a * k * k}, not ${a}. So it can't be × ${k}.`, `${a * k} ÷ ${k} = ${a} and ${b * k} ÷ ${k} = ${b}.`, `The factor is ÷ ${k}, which is the same as × ${fr(1, k)}.`]
+        steps: [
+          st(`Compare the [[related terms]] ${a * k} and ${a}. The terms get smaller, so the [[factor]] must make them smaller.`, sdPair([a * k, b * k, a, b], { hl: { 0: 'a', 2: 'a' } })),
+          st(`Test Rio's factor: ${a * k} × ${k} = ${a * k * k}. That is not ${a}, so × ${k} is wrong.`, sdCalc(`${a * k} × ${k} = <span class="x">${a * k * k}</span>`, `<span class="c">We need ${a}.</span>`)),
+          st(`Divide instead: ${a * k} ÷ ${k} = ${a}, and ${b * k} ÷ ${k} = ${b}.`, sdPair([a * k, b * k, a, b], { hl: { 0: 'a', 2: 'a', 1: 'b', 3: 'b' }, top: `÷ ${k}`, bot: `÷ ${k}` })),
+          st(`The factor is ÷ ${k}, which is the same as × ${fr(1, k)}.`, sdCalc(mk(`÷ ${k}`)))]
       };
     },
     () => { // simplest form first
@@ -803,7 +1092,10 @@ G['3.4'] = {
         q: `Go down to simplest form first, then find the missing term: <span class="rt">${p * m} : ${q * m} = □ : ${q * n}</span>`,
         ans: num(p * n),
         hint: `${q * m} doesn't go into ${q * n} a whole number of times. What's ${R(p * m, q * m)} in simplest form?`,
-        steps: [`Simplest form: ${R(p * m, q * m)} ÷ ${m} = ${R(p, q)}.`, `Now go up: ${q} × ${n} = ${q * n}, so the factor is × ${n}.`, `${p} × ${n} = ${p * n}.`, `The missing term is ${p * n}.`]
+        steps: [
+          st(`${q * m} does not go into ${q * n} a whole number of times. So first write ${R(p * m, q * m)} in [[simplest form]].`, sdPair([p * m, q * m, '?', q * n], { hl: { 1: 'b', 3: 'b' } })),
+          st(`The [[greatest common factor]] of ${p * m} and ${q * m} is ${m}. Divide both terms by ${m}: ${p * m} ÷ ${m} = ${p} and ${q * m} ÷ ${m} = ${q}.`, sdPair([p * m, q * m, p, q], { top: `÷ ${m}`, bot: `÷ ${m}`, sep: '→' })),
+          ...walkMissing([p, q, p * n, q * n], 2, '×', n, { find: `Now use the [[related terms]] ${q} and ${q * n}: ${q * n} ÷ ${q} = ${n}. The [[factor]] is × ${n}.` }).slice(1)]
       };
     },
   ],
@@ -2150,13 +2442,13 @@ function openWalk() {
 }
 function drawWalk() {
   const w = $('walk'), steps = S.p.steps, n = S.walkStep;
-  w.innerHTML = `<h4>🧭 Step by step</h4><ol>${steps.slice(0, n).map((s, i) => `<li class="${i === steps.length - 1 ? 'final' : ''}">${s}</li>`).join('')}</ol>`;
+  w.innerHTML = `<h4>🧭 Step by step</h4>${renderSteps(steps, n)}`;
   if (n < steps.length) {
     const b = document.createElement('button'); b.className = 'nextstep'; b.textContent = `Next step ▸ (${n} of ${steps.length})`;
     b.onclick = () => { S.walkStep++; drawWalk(); };
     w.appendChild(b);
   } else if (!S.solved) {
-    w.insertAdjacentHTML('beforeend', `<div class="note" style="margin-top:10px">Now type the answer above to finish — then hit <b>🔁 Try with new numbers</b> to do one on your own.</div>`);
+    w.insertAdjacentHTML('beforeend', `<div class="note" style="margin-top:10px">Now type the answer above to finish. Then press <b>🔁 Try with new numbers</b> to do one on your own.</div>`);
   }
 }
 
